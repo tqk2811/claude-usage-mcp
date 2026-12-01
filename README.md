@@ -87,7 +87,7 @@ disappears with its tasks.
 - **Turning it on edits your Claude Code user settings** (`~/.claude/settings.json`, or
   `%CLAUDE_CONFIG_DIR%\settings.json`): it adds `http` hooks for `SessionEnd`, `SubagentStart`, `SubagentStop`, `Stop`
   and `PostToolUse` (matcher `Bash|PowerShell|Agent|Workflow|Monitor|TaskStop`) that POST to
-  `http://127.0.0.1:<port>/hooks` on the tray's MCP port. Everything else in the file is kept; the file is written
+  `http://127.0.0.1:<port>/hooks?source=claude-usage-tray` on the tray's MCP port. Everything else in the file is kept; the file is written
   through a temp file and left untouched when it is not valid JSON. Turning it off removes exactly those entries;
   changing the MCP port re-points them. Exiting the tray leaves them in place: a hook whose URL does not answer is a
   non-blocking error for Claude Code.

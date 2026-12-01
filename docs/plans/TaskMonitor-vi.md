@@ -1,7 +1,7 @@
 # Kế hoạch: cửa sổ theo dõi task Claude Code
 
-Trạng thái: **đang code** (nhánh `feat/task-monitor`). Ngày khảo sát: 2026-12-02. Spike bước 1 xong, kết quả ở mục
-"Kết quả spike".
+Trạng thái: **đã code, chờ chạy thử end-to-end** (nhánh `feat/task-monitor`). Ngày khảo sát: 2026-12-02. Spike bước 1
+xong, kết quả ở mục "Kết quả spike".
 
 ## Mục tiêu
 
@@ -55,19 +55,19 @@ Mẫu ghi vào `~/.claude/settings.json` (port lấy từ config):
 ```json
 {
   "hooks": {
-    "SessionStart":  [{ "hooks": [{ "type": "http", "url": "http://127.0.0.1:52417/hooks", "timeout": 2 }] }],
-    "SessionEnd":    [{ "hooks": [{ "type": "http", "url": "http://127.0.0.1:52417/hooks", "timeout": 1 }] }],
-    "SubagentStart": [{ "hooks": [{ "type": "http", "url": "http://127.0.0.1:52417/hooks", "timeout": 2 }] }],
-    "SubagentStop":  [{ "hooks": [{ "type": "http", "url": "http://127.0.0.1:52417/hooks", "timeout": 2 }] }],
-    "Stop":          [{ "hooks": [{ "type": "http", "url": "http://127.0.0.1:52417/hooks", "timeout": 2 }] }],
-    "PostToolUse":   [{ "matcher": "Bash|PowerShell|Agent|Workflow|Monitor",
-                        "hooks": [{ "type": "http", "url": "http://127.0.0.1:52417/hooks", "timeout": 2 }] }]
+    "SessionEnd":    [{ "hooks": [{ "type": "http", "url": "http://127.0.0.1:52417/hooks?source=claude-usage-tray", "timeout": 1 }] }],
+    "SubagentStart": [{ "hooks": [{ "type": "http", "url": "http://127.0.0.1:52417/hooks?source=claude-usage-tray", "timeout": 2 }] }],
+    "SubagentStop":  [{ "hooks": [{ "type": "http", "url": "http://127.0.0.1:52417/hooks?source=claude-usage-tray", "timeout": 2 }] }],
+    "Stop":          [{ "hooks": [{ "type": "http", "url": "http://127.0.0.1:52417/hooks?source=claude-usage-tray", "timeout": 2 }] }],
+    "PostToolUse":   [{ "matcher": "Bash|PowerShell|Agent|Workflow|Monitor|TaskStop",
+                        "hooks": [{ "type": "http", "url": "http://127.0.0.1:52417/hooks?source=claude-usage-tray", "timeout": 2 }] }]
   }
 }
 ```
 
-- Tray nhận ra mục của chính nó qua `url` trỏ tới `http://127.0.0.1:<port>/hooks`, và chỉ thêm hoặc xoá đúng các mục
-  đó. Các hook khác của user giữ nguyên.
+- Tray nhận ra mục của chính nó qua `url` đúng dạng `http://127.0.0.1:<port>/hooks?source=claude-usage-tray` (host
+  `127.0.0.1`, port bất kỳ, query `source=claude-usage-tray`), và chỉ thêm hoặc xoá đúng các mục đó. Hook khác của user
+  giữ nguyên, kể cả hook trỏ `http://127.0.0.1:<port>/hooks` không có query đó. Route `/hooks` bỏ qua query khi định tuyến.
 - Theo tài liệu, file watcher của Claude Code tự nạp lại khi `settings.json` đổi, nên các phiên đang mở nhận hook mới mà
   không cần khởi động lại. Điểm này cần kiểm thực tế (bước 1).
 - Hook không gửi dữ liệu ra ngoài máy: chỉ tới loopback.
