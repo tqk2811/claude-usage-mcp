@@ -12,24 +12,31 @@ namespace ClaudeUsageTray.Mcp;
 /// <c>application/json</c> (no SSE, no session); notifications and client responses get 202. A loopback prefix needs
 /// no admin rights or urlacl. An <c>Origin</c> header that is not localhost is refused (DNS rebinding).
 /// A failed listen (port in use...) is logged and kept in <see cref="LastError"/>, never thrown.
+/// The same listener takes Claude Code <c>http</c> hooks on <see cref="HooksPath"/> (same Origin and size rules): the
+/// body is handed to the hook callback after an empty 200 was sent, so a slow consumer never delays Claude Code.
 /// Owns the listener, not the handler.
 /// </summary>
 public sealed class McpHttpServer : IDisposable
 {
     public const string Path = "/mcp";
 
-    /// <summary>Larger bodies are refused with 413: a get_usage call is a few hundred bytes.</summary>
+    public const string HooksPath = "/hooks";
+
+    /// <summary>Larger bodies are refused with 413: a get_usage call is a few hundred bytes, a hook call a few KB.</summary>
     private const int MaxBodyBytes = 1024 * 1024;
 
     private static readonly string[] _allowedOriginHosts = ["localhost", "127.0.0.1", "[::1]", "::1"];
 
     private readonly McpRequestHandler _handler;
+    private readonly Action<byte[]> _onHook;
     private readonly FileLogger _log;
     private HttpListener? _listener;
 
-    public McpHttpServer(McpRequestHandler handler, FileLogger log)
+    /// <param name="onHook">Gets each hook body on a thread-pool thread; exceptions are logged.</param>
+    public McpHttpServer(McpRequestHandler handler, Action<byte[]> onHook, FileLogger log)
     {
         _handler = handler;
+        _onHook = onHook;
         _log = log;
     }
 
@@ -45,6 +52,8 @@ public sealed class McpHttpServer : IDisposable
     public Exception? LastError { get; private set; }
 
     public static string BuildUrl(int port) => $"http://127.0.0.1:{port}{Path}";
+
+    public static string BuildHooksUrl(int port) => $"http://127.0.0.1:{port}{HooksPath}";
 
     /// <summary>(Re)starts on <paramref name="port"/>; stops the current listener first.</summary>
     public void Start(int port)
@@ -116,7 +125,9 @@ public sealed class McpHttpServer : IDisposable
         try
         {
             HttpListenerRequest request = context.Request;
-            if (!string.Equals(request.Url?.AbsolutePath.TrimEnd('/'), Path, StringComparison.OrdinalIgnoreCase))
+            string? path = request.Url?.AbsolutePath.TrimEnd('/');
+            bool isHook = string.Equals(path, HooksPath, StringComparison.OrdinalIgnoreCase);
+            if (!isHook && !string.Equals(path, Path, StringComparison.OrdinalIgnoreCase))
             {
                 Finish(response, HttpStatusCode.NotFound);
                 return;
@@ -142,6 +153,12 @@ public sealed class McpHttpServer : IDisposable
             if (body is null)
             {
                 Finish(response, HttpStatusCode.RequestEntityTooLarge);
+                return;
+            }
+            if (isHook)
+            {
+                Finish(response, HttpStatusCode.OK);
+                _onHook(body);
                 return;
             }
             JsonNode? message;

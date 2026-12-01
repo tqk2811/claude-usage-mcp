@@ -79,7 +79,7 @@ public sealed class App : Application
             _registrar = new ClaudeCliRegistrar(_config);
             _usage = new UsageProvider(new UsageApiClient(new CredentialReader()));
             // Same provider as the tray icons, so MCP calls share the 30s cache. A failed listen only logs.
-            _mcpServer = new McpHttpServer(new McpRequestHandler(_usage), _log);
+            _mcpServer = new McpHttpServer(new McpRequestHandler(_usage), _ => { }, _log);
             _mcpServer.Start(_config.Current.McpPort);
             _config.Changed += OnConfigChanged;
             _host = new TrayIconHost(ShowSettings, () => _controller?.RefreshNow(), ExitApp);
