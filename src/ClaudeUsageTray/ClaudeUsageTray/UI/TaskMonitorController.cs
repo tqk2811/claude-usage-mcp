@@ -1,0 +1,203 @@
+using System.Windows;
+using System.Windows.Threading;
+using ClaudeUsageTray.Config;
+using ClaudeUsageTray.Config.Models;
+using ClaudeUsageTray.Diagnostics;
+using ClaudeUsageTray.Hooks;
+using ClaudeUsageTray.Localization;
+using ClaudeUsageTray.Mcp;
+using ClaudeUsageTray.Tasks;
+using ClaudeUsageTray.Tasks.Models;
+using ClaudeUsageTray.UI.ViewModels;
+
+namespace ClaudeUsageTray.UI;
+
+/// <summary>
+/// Turns the task monitor on and off from <see cref="ConfigData.TaskMonitorEnabled"/>: on installs the Claude Code
+/// hooks (pointing at the current MCP port), starts the transcript watcher and shows the window; off does the reverse.
+/// A port change while on re-points the hooks. Exiting the app leaves the hooks in place (a hook at a dead port is
+/// harmless to Claude Code). Lives on the dispatcher thread except <see cref="OnHookBody"/>.
+/// Owns the window; the registry, watcher and installer are shared, not owned.
+/// </summary>
+public sealed class TaskMonitorController : IDisposable
+{
+    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(2);
+
+    private readonly AppConfig _config;
+    private readonly TaskRegistry _registry;
+    private readonly HookEventParser _parser;
+    private readonly TranscriptWatcher _watcher;
+    private readonly ClaudeHookInstaller _installer;
+    private readonly TimeProvider _time;
+    private readonly Dispatcher _dispatcher;
+    private readonly FileLogger _log;
+    private TaskMonitorWindow? _window;
+    private TaskMonitorViewModel? _viewModel;
+    /// <summary>URL the hooks were installed with in this run; <c>null</c> = not installed by this run.</summary>
+    private string? _hookUrl;
+    private volatile bool _active;
+
+    public TaskMonitorController(AppConfig config, TaskRegistry registry, HookEventParser parser, TranscriptWatcher watcher,
+        ClaudeHookInstaller installer, TimeProvider time, Dispatcher dispatcher, FileLogger log)
+    {
+        _config = config;
+        _registry = registry;
+        _parser = parser;
+        _watcher = watcher;
+        _installer = installer;
+        _time = time;
+        _dispatcher = dispatcher;
+        _log = log;
+    }
+
+    public bool IsEnabled => _config.Current.TaskMonitorEnabled;
+
+    public void Start()
+    {
+        _config.Changed += OnConfigChanged;
+        _registry.Changed += OnRegistryChanged;
+        LocalizationManager.Instance.CultureChanged += OnCultureChanged;
+        Apply();
+    }
+
+    public void Dispose()
+    {
+        _config.Changed -= OnConfigChanged;
+        _registry.Changed -= OnRegistryChanged;
+        LocalizationManager.Instance.CultureChanged -= OnCultureChanged;
+        _watcher.Stop();
+        _window?.CloseForGood();
+        _window = null;
+    }
+
+    /// <summary>Hook body from the HTTP server (thread-pool thread). Ignored while the monitor is off.</summary>
+    public void OnHookBody(byte[] body)
+    {
+        if (!_active)
+            return;
+        HookEvent? e = _parser.Parse(body);
+        if (e is not null)
+            _registry.Apply(e);
+    }
+
+    public void SetEnabled(bool enabled)
+    {
+        try
+        {
+            _config.Update(c => c with { TaskMonitorEnabled = enabled });
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Could not save the task monitor setting", ex);
+            MessageBox.Show(ex.Message, LocalizationManager.Instance["ErrorSaveConfig"], MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    public void Toggle() => SetEnabled(!IsEnabled);
+
+    private void OnConfigChanged(object? sender, EventArgs e) => Apply();
+
+    private void Apply()
+    {
+        ConfigData config = _config.Current;
+        if (config.TaskMonitorEnabled)
+        {
+            string url = McpHttpServer.BuildHooksUrl(config.McpPort);
+            if (_hookUrl != url)
+            {
+                try
+                {
+                    _installer.Install(url);
+                    _hookUrl = url;
+                }
+                catch (Exception ex)
+                {
+                    _log.Error("Could not install the Claude Code hooks", ex);
+                    ShowSettingsError(ex);
+                    if (!_active)
+                    {
+                        // Deferred: this runs inside AppConfig.Changed.
+                        _dispatcher.BeginInvoke(() => SetEnabled(false));
+                        return;
+                    }
+                }
+            }
+            if (!_active)
+            {
+                _active = true;
+                _watcher.Start(PollInterval);
+                ShowWindow(config);
+            }
+            else
+            {
+                _window?.ApplyTheme(config.Theme);
+            }
+            return;
+        }
+
+        if (!_active && _hookUrl is null)
+            return;
+        _active = false;
+        _watcher.Stop();
+        _registry.Clear();
+        CloseWindow();
+        try
+        {
+            _installer.Uninstall();
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Could not remove the Claude Code hooks", ex);
+            ShowSettingsError(ex);
+        }
+        _hookUrl = null;
+    }
+
+    private void ShowWindow(ConfigData config)
+    {
+        _viewModel = new TaskMonitorViewModel(_registry, _time);
+        _window = new TaskMonitorWindow(_viewModel, config.Theme, config.TaskMonitorLeft, config.TaskMonitorTop);
+        _window.TurnOffRequested += OnTurnOffRequested;
+        _window.Moved += OnWindowMoved;
+        _window.Show();
+    }
+
+    private void CloseWindow()
+    {
+        if (_window is null)
+            return;
+        _window.TurnOffRequested -= OnTurnOffRequested;
+        _window.Moved -= OnWindowMoved;
+        _window.CloseForGood();
+        _window = null;
+        _viewModel = null;
+    }
+
+    private void OnTurnOffRequested(object? sender, EventArgs e) => SetEnabled(false);
+
+    private void OnWindowMoved(object? sender, EventArgs e)
+    {
+        if (_window is not { } window)
+            return;
+        double left = window.Left, top = window.Top;
+        try
+        {
+            _config.Update(c => c with { TaskMonitorLeft = left, TaskMonitorTop = top });
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Could not save the task monitor position", ex);
+        }
+    }
+
+    /// <summary>Registry changes come from HTTP and timer threads.</summary>
+    private void OnRegistryChanged(object? sender, EventArgs e)
+        => _dispatcher.BeginInvoke(() => _viewModel?.Reload(), DispatcherPriority.Background);
+
+    /// <summary>Kind labels are baked into the rows.</summary>
+    private void OnCultureChanged(object? sender, EventArgs e) => _viewModel?.Reload();
+
+    private void ShowSettingsError(Exception ex)
+        => MessageBox.Show(LocalizationManager.Instance.Format("TaskMonitorSettingsFailed", _installer.SettingsPath, ex.Message),
+            App.DisplayName, MessageBoxButton.OK, MessageBoxImage.Warning);
+}

@@ -36,4 +36,12 @@ public sealed record ConfigData
 
     /// <summary>Port of the MCP HTTP server (<c>http://127.0.0.1:&lt;port&gt;/mcp</c>) the tray runs.</summary>
     public int McpPort { get; set; } = DefaultMcpPort;
+
+    /// <summary>Task monitor window shown and Claude Code hooks installed in <c>~/.claude/settings.json</c>.</summary>
+    public bool TaskMonitorEnabled { get; set; }
+
+    /// <summary>Last position of the task monitor window (DIP); <c>null</c> = top-right corner of the work area.</summary>
+    public double? TaskMonitorLeft { get; set; }
+
+    public double? TaskMonitorTop { get; set; }
 }

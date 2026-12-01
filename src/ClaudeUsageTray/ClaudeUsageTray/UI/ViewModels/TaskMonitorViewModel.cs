@@ -1,0 +1,52 @@
+using System.Collections.ObjectModel;
+using ClaudeUsageTray.Tasks;
+using ClaudeUsageTray.Tasks.Models;
+
+namespace ClaudeUsageTray.UI.ViewModels;
+
+/// <summary>
+/// What the task monitor window shows: sessions that have at least one task. Call <see cref="Reload"/> and
+/// <see cref="Tick"/> on the UI thread.
+/// </summary>
+public sealed class TaskMonitorViewModel : ObservableObject
+{
+    private readonly TaskRegistry _registry;
+    private readonly TimeProvider _time;
+    private bool _isEmpty = true;
+
+    public TaskMonitorViewModel(TaskRegistry registry, TimeProvider time)
+    {
+        _registry = registry;
+        _time = time;
+        Reload();
+    }
+
+    public ObservableCollection<SessionItem> Sessions { get; } = [];
+
+    public bool IsEmpty
+    {
+        get => _isEmpty;
+        private set => SetField(ref _isEmpty, value);
+    }
+
+    /// <summary>Rebuilds the list from the registry (a handful of rows: no diffing needed).</summary>
+    public void Reload()
+    {
+        DateTimeOffset now = _time.GetUtcNow();
+        IReadOnlyList<ClaudeSession> sessions = _registry.GetSnapshot();
+        Sessions.Clear();
+        foreach (ClaudeSession session in sessions.Where(x => x.Tasks.Count > 0))
+            Sessions.Add(new SessionItem(session, now));
+        IsEmpty = Sessions.Count == 0;
+    }
+
+    public void Tick()
+    {
+        DateTimeOffset now = _time.GetUtcNow();
+        foreach (SessionItem session in Sessions)
+        {
+            foreach (TaskItem task in session.Tasks)
+                task.Tick(now);
+        }
+    }
+}

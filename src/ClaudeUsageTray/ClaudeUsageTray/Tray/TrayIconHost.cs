@@ -15,20 +15,22 @@ namespace ClaudeUsageTray.Tray;
 public sealed class TrayIconHost : IDisposable
 {
     private const int CallbackMessage = 0x8000 + 1; // WM_APP + 1
-    private const uint CommandSettings = 1, CommandRefresh = 2, CommandExit = 3;
+    private const uint CommandSettings = 1, CommandRefresh = 2, CommandExit = 3, CommandTaskMonitor = 4;
 
     private const uint NimAdd = 0, NimModify = 1, NimDelete = 2;
     private const uint NifMessage = 0x1, NifIcon = 0x2, NifTip = 0x4;
     private const int WmLButtonDblClk = 0x0203, WmRButtonUp = 0x0205, WmNull = 0;
     private const int WmSettingChange = 0x001A, WmDisplayChange = 0x007E, WmDpiChanged = 0x02E0;
     private const uint MsgfltAllow = 1;
-    private const uint MfString = 0x0, MfSeparator = 0x800;
+    private const uint MfString = 0x0, MfChecked = 0x8, MfSeparator = 0x800;
     private const uint TpmRightButton = 0x2, TpmReturnCmd = 0x100, TpmNoNotify = 0x80;
     /// <summary><c>szTip</c> holds 128 chars including the terminating null.</summary>
     public const int MaxTipLength = 127;
 
     private readonly Action _openSettings;
     private readonly Action _refreshNow;
+    private readonly Action _toggleTaskMonitor;
+    private readonly Func<bool> _isTaskMonitorOn;
     private readonly Action _exit;
     private readonly HwndSource _messageWindow;
     private readonly int _taskbarCreatedMessage;
@@ -36,10 +38,12 @@ public sealed class TrayIconHost : IDisposable
     private readonly Dictionary<uint, (IntPtr Icon, string Tip)> _shown = [];
     private bool _disposed;
 
-    public TrayIconHost(Action openSettings, Action refreshNow, Action exit)
+    public TrayIconHost(Action openSettings, Action refreshNow, Action toggleTaskMonitor, Func<bool> isTaskMonitorOn, Action exit)
     {
         _openSettings = openSettings;
         _refreshNow = refreshNow;
+        _toggleTaskMonitor = toggleTaskMonitor;
+        _isTaskMonitorOn = isTaskMonitorOn;
         _exit = exit;
         _taskbarCreatedMessage = RegisterWindowMessage("TaskbarCreated");
         _showMessage = InstanceSignal.RegisterMessage();
@@ -172,6 +176,7 @@ public sealed class TrayIconHost : IDisposable
             LocalizationManager loc = LocalizationManager.Instance;
             AppendMenu(menu, MfString, CommandRefresh, loc["TrayRefresh"]);
             AppendMenu(menu, MfString, CommandSettings, loc["TraySettings"]);
+            AppendMenu(menu, MfString | (_isTaskMonitorOn() ? MfChecked : 0), CommandTaskMonitor, loc["TrayTaskMonitor"]);
             AppendMenu(menu, MfSeparator, 0, null);
             AppendMenu(menu, MfString, CommandExit, loc["TrayExit"]);
             SetMenuDefaultItem(menu, CommandSettings, 0);
@@ -194,6 +199,9 @@ public sealed class TrayIconHost : IDisposable
                 break;
             case CommandRefresh:
                 _refreshNow();
+                break;
+            case CommandTaskMonitor:
+                _toggleTaskMonitor();
                 break;
             case CommandExit:
                 _exit();

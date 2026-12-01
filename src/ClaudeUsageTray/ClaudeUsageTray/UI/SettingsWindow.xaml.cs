@@ -64,11 +64,13 @@ public partial class SettingsWindow : FluentWindow
         BoldToggle.IsChecked = config.Current.FontBold;
         CommandBox.Text = _registrar.RegisterCommand;
         McpPortBox.Value = config.Current.McpPort;
+        TaskMonitorToggle.IsChecked = config.Current.TaskMonitorEnabled;
         _loading = false;
 
         _controller.Updated += OnUsageUpdated;
         LocalizationManager.Instance.CultureChanged += OnCultureChanged;
         _mcpServer.StateChanged += OnMcpServerStateChanged;
+        _config.Changed += OnConfigChanged;
         UpdateStatus();
         UpdateBothHidden();
         UpdateMcpServerStatus();
@@ -97,10 +99,14 @@ public partial class SettingsWindow : FluentWindow
         _controller.Updated -= OnUsageUpdated;
         LocalizationManager.Instance.CultureChanged -= OnCultureChanged;
         _mcpServer.StateChanged -= OnMcpServerStateChanged;
+        _config.Changed -= OnConfigChanged;
         base.OnClosed(e);
     }
 
     private void OnUsageUpdated(object? sender, EventArgs e) => UpdateStatus();
+
+    /// <summary>The task monitor can also be switched from the tray menu or the monitor window, or turned back off when installing its hooks failed.</summary>
+    private void OnConfigChanged(object? sender, EventArgs e) => TaskMonitorToggle.IsChecked = _config.Current.TaskMonitorEnabled;
 
     private void OnCultureChanged(object? sender, EventArgs e)
     {
@@ -226,6 +232,9 @@ public partial class SettingsWindow : FluentWindow
             return;
         TrySave(c => c with { FontFamily = family });
     }
+
+    private void OnTaskMonitorClick(object sender, RoutedEventArgs e)
+        => TrySave(c => c with { TaskMonitorEnabled = TaskMonitorToggle.IsChecked == true });
 
     private void OnBoldClick(object sender, RoutedEventArgs e) => TrySave(c => c with { FontBold = BoldToggle.IsChecked == true });
 

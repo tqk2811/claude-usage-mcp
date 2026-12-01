@@ -3,9 +3,11 @@ using System.Windows.Threading;
 using ClaudeUsageTray.Config;
 using ClaudeUsageTray.Config.Enums;
 using ClaudeUsageTray.Diagnostics;
+using ClaudeUsageTray.Hooks;
 using ClaudeUsageTray.Localization;
 using ClaudeUsageTray.Mcp;
 using ClaudeUsageTray.Startup;
+using ClaudeUsageTray.Tasks;
 using ClaudeUsageTray.Tray;
 using ClaudeUsageTray.UI;
 using ClaudeUsageTray.Usage;
@@ -32,6 +34,7 @@ public sealed class App : Application
     private AutoStartManager? _autoStart;
     private ClaudeCliRegistrar? _registrar;
     private McpHttpServer? _mcpServer;
+    private TaskMonitorController? _taskMonitor;
     private SettingsWindow? _window;
     private bool _exiting;
 
@@ -79,13 +82,20 @@ public sealed class App : Application
             _registrar = new ClaudeCliRegistrar(_config);
             _usage = new UsageProvider(new UsageApiClient(new CredentialReader()));
             // Same provider as the tray icons, so MCP calls share the 30s cache. A failed listen only logs.
-            _mcpServer = new McpHttpServer(new McpRequestHandler(_usage), _ => { }, _log);
+            TaskRegistry registry = new(TimeProvider.System);
+            _taskMonitor = new TaskMonitorController(_config, registry, new HookEventParser(_log),
+                new TranscriptWatcher(registry, TimeProvider.System, _log, TimeSpan.FromMinutes(30)),
+                new ClaudeHookInstaller(ClaudeHookInstaller.DefaultSettingsPath, _log), TimeProvider.System, Dispatcher, _log);
+            TaskMonitorController taskMonitor = _taskMonitor;
+            _mcpServer = new McpHttpServer(new McpRequestHandler(_usage), taskMonitor.OnHookBody, _log);
             _mcpServer.Start(_config.Current.McpPort);
             _config.Changed += OnConfigChanged;
-            _host = new TrayIconHost(ShowSettings, () => _controller?.RefreshNow(), ExitApp);
+            _host = new TrayIconHost(ShowSettings, () => _controller?.RefreshNow(), taskMonitor.Toggle, () => taskMonitor.IsEnabled, ExitApp);
             _controller = new UsageTrayController(_config, _usage, _host, new NumberIconRenderer(), Dispatcher, _log);
             _controller.Updated += OnFirstUsage;
             _controller.Start();
+            // After the MCP server: the hooks point at it. Exiting leaves them installed (see TaskMonitorController).
+            _taskMonitor.Start();
         }
         catch (Exception ex)
         {
@@ -104,6 +114,7 @@ public sealed class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _mcpServer?.Dispose();
+        _taskMonitor?.Dispose();
         _controller?.Dispose();
         _host?.Dispose();
         _usage?.Dispose();
