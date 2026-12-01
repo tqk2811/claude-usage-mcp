@@ -25,6 +25,10 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<InternalsVisibleTo Include="ClaudeUsageTray.Tests" />
+	</ItemGroup>
+
+	<ItemGroup>
 		<!-- UseWPF drops System.IO from implicit usings. -->
 		<Using Include="System.IO" />
 	</ItemGroup>

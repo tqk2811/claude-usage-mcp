@@ -22,6 +22,9 @@ public sealed class McpHttpServer : IDisposable
 
     public const string HooksPath = "/hooks";
 
+    /// <summary>Query value on the URL the tray installs; the settings installer recognizes its own entries by it.</summary>
+    public const string HooksSource = "claude-usage-tray";
+
     /// <summary>Larger bodies are refused with 413: a get_usage call is a few hundred bytes, a hook call a few KB.</summary>
     private const int MaxBodyBytes = 1024 * 1024;
 
@@ -53,7 +56,7 @@ public sealed class McpHttpServer : IDisposable
 
     public static string BuildUrl(int port) => $"http://127.0.0.1:{port}{Path}";
 
-    public static string BuildHooksUrl(int port) => $"http://127.0.0.1:{port}{HooksPath}";
+    public static string BuildHooksUrl(int port) => $"http://127.0.0.1:{port}{HooksPath}?source={HooksSource}";
 
     /// <summary>(Re)starts on <paramref name="port"/>; stops the current listener first.</summary>
     public void Start(int port)

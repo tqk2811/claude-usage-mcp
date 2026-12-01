@@ -78,6 +78,14 @@ public sealed class McpHttpServerHooksTests : IDisposable
     }
 
     [Fact]
+    public async Task Hook_WithSourceQuery_IsStillAHook()
+    {
+        HttpResponseMessage response = await PostAsync("/hooks?source=claude-usage-tray", "{}");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(_hooks.TryTake(out _, TimeSpan.FromSeconds(5)));
+    }
+
+    [Fact]
     public async Task UnknownPath_Is404()
     {
         HttpResponseMessage response = await PostAsync("/other", "{}");
@@ -85,6 +93,6 @@ public sealed class McpHttpServerHooksTests : IDisposable
     }
 
     [Fact]
-    public void BuildHooksUrl_IsLoopbackHooksPath()
-        => Assert.Equal("http://127.0.0.1:52417/hooks", McpHttpServer.BuildHooksUrl(52417));
+    public void BuildHooksUrl_IsLoopbackHooksPathWithTrayMarker()
+        => Assert.Equal("http://127.0.0.1:52417/hooks?source=claude-usage-tray", McpHttpServer.BuildHooksUrl(52417));
 }

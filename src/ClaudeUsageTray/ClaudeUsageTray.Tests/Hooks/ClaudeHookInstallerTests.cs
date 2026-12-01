@@ -5,7 +5,7 @@ namespace ClaudeUsageTray.Tests.Hooks;
 
 public sealed class ClaudeHookInstallerTests : IDisposable
 {
-    private const string Url = "http://127.0.0.1:52417/hooks";
+    private const string Url = "http://127.0.0.1:52417/hooks?source=claude-usage-tray";
 
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "cut-tests-" + Guid.NewGuid().ToString("N"));
     private readonly string _path;
@@ -91,12 +91,12 @@ public sealed class ClaudeHookInstallerTests : IDisposable
     public void Install_NewPort_ReplacesOldEntries()
     {
         _installer.Install(Url);
-        Assert.True(_installer.Install("http://127.0.0.1:6000/hooks"));
+        Assert.True(_installer.Install("http://127.0.0.1:6000/hooks?source=claude-usage-tray"));
         string text = File.ReadAllText(_path);
         Assert.DoesNotContain("52417", text);
         JsonObject hooks = (JsonObject)ReadSettings()["hooks"]!;
         Assert.All(hooks, x => Assert.Single((JsonArray)x.Value!));
-        Assert.True(_installer.IsInstalled("http://127.0.0.1:6000/hooks"));
+        Assert.True(_installer.IsInstalled("http://127.0.0.1:6000/hooks?source=claude-usage-tray"));
         Assert.False(_installer.IsInstalled(Url));
     }
 
@@ -139,6 +139,88 @@ public sealed class ClaudeHookInstallerTests : IDisposable
         Assert.Throws<InvalidDataException>(() => _installer.Uninstall());
         Assert.Equal(content, File.ReadAllText(_path));
         Assert.False(_installer.IsInstalled(Url));
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(_path)!, "*.tmp"));
+    }
+
+    [Theory]
+    [InlineData("http://127.0.0.1:9999/hooks")]
+    [InlineData("http://127.0.0.1:9999/hooks?source=other")]
+    [InlineData("http://127.0.0.1:9999/hooks?x=source=claude-usage-tray")]
+    [InlineData("http://example.com/hooks?source=claude-usage-tray")]
+    public void UserHookOnSameLoopbackPath_IsNeitherReplacedNorRemoved(string userUrl)
+    {
+        WriteSettings($$"""
+            { "hooks": { "Stop": [ { "hooks": [ { "type": "http", "url": "{{userUrl}}" } ] } ] } }
+            """);
+        Assert.True(_installer.Install(Url));
+        Assert.Equal(2, ((JsonArray)ReadSettings()["hooks"]!["Stop"]!).Count);
+        Assert.True(_installer.Uninstall());
+        JsonArray stop = (JsonArray)ReadSettings()["hooks"]!["Stop"]!;
+        Assert.Equal(userUrl, (string?)Assert.Single(stop)!["hooks"]![0]!["url"]);
+    }
+
+    [Fact]
+    public void Install_EventThatIsNotAnArray_Throws_AndWritesNothing()
+    {
+        const string content = """{ "hooks": { "Stop": { "hooks": [] } } }""";
+        WriteSettings(content);
+        Assert.Throws<InvalidDataException>(() => _installer.Install(Url));
+        Assert.Equal(content, File.ReadAllText(_path));
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(_path)!, "*.tmp"));
+    }
+
+    [Fact]
+    public void SymlinkedSettings_WritesTargetAndKeepsLink()
+    {
+        string realPath = Path.Combine(_dir, "dotfiles", "settings.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(realPath)!);
+        File.WriteAllText(realPath, UserSettings);
+        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+        try
+        {
+            File.CreateSymbolicLink(_path, realPath);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+        {
+            return; // no symlink right on this machine
+        }
+
+        Assert.True(_installer.Install(Url));
+        Assert.NotNull(new FileInfo(_path).LinkTarget);
+        Assert.Contains(Url, File.ReadAllText(realPath));
+        Assert.True(_installer.IsInstalled(Url));
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(realPath)!, "*.tmp"));
+        Assert.True(_installer.Uninstall());
+        Assert.NotNull(new FileInfo(_path).LinkTarget);
+        Assert.DoesNotContain("claude-usage-tray", File.ReadAllText(realPath));
+    }
+
+    [Fact]
+    public void Install_FileChangedBeforeRename_AppliesToNewContent()
+    {
+        WriteSettings(UserSettings);
+        int calls = 0;
+        _installer.BeforeCommit = () =>
+        {
+            if (calls++ == 0)
+                File.WriteAllText(_path, UserSettings.Replace("opus", "sonnet-edited-meanwhile"));
+        };
+        Assert.True(_installer.Install(Url));
+        Assert.Equal(2, calls);
+        string text = File.ReadAllText(_path);
+        Assert.Contains("sonnet-edited-meanwhile", text);
+        Assert.Contains(Url, text);
+    }
+
+    [Fact]
+    public void Install_FileKeepsChanging_ThrowsAfterThreeTries_AndLeavesFile()
+    {
+        WriteSettings(UserSettings);
+        int calls = 0;
+        _installer.BeforeCommit = () => File.WriteAllText(_path, UserSettings + new string(' ', ++calls));
+        Assert.Throws<IOException>(() => _installer.Install(Url));
+        Assert.Equal(3, calls);
+        Assert.DoesNotContain(Url, File.ReadAllText(_path));
         Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(_path)!, "*.tmp"));
     }
 

@@ -9,10 +9,12 @@ namespace ClaudeUsageTray.Hooks;
 
 /// <summary>
 /// Adds and removes the tray's <c>http</c> hooks in Claude Code's user <c>settings.json</c>. The tray's entries are
-/// recognized by their URL (<c>http://127.0.0.1:&lt;any port&gt;/hooks</c>), so a port change replaces them and
-/// everything else in the file (other hooks, key order) is kept. The file is written to a temp file next to it and
-/// renamed over it; it is only rewritten when something changed. A file that is not a JSON object is never written:
-/// the error is logged and thrown as <see cref="InvalidDataException"/>.
+/// recognized by their URL (<c>http://127.0.0.1:&lt;any port&gt;/hooks?source=claude-usage-tray</c>), so a port change
+/// replaces them and everything else in the file (other hooks, key order, a user's own <c>/hooks</c> URL) is kept.
+/// The file is written to a temp file next to it and renamed over it (a symlinked <c>settings.json</c> is resolved
+/// first and its target is written); it is only rewritten when something changed, and if the file changed between
+/// reading and renaming the change is applied again to the new content. A file that is not a JSON object, or has a
+/// hook event that is not an array, is never written: the error is logged and thrown as <see cref="InvalidDataException"/>.
 /// </summary>
 public sealed partial class ClaudeHookInstaller
 {
@@ -32,7 +34,11 @@ public sealed partial class ClaudeHookInstaller
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
-    [GeneratedRegex(@"^http://127\.0\.0\.1:\d+/hooks/?$", RegexOptions.IgnoreCase)]
+    /// <summary>Attempts to apply a change when the file keeps changing underneath before the rename.</summary>
+    private const int MaxWriteAttempts = 3;
+
+    /// <summary>Loopback hooks URL carrying the tray's marker query, any port.</summary>
+    [GeneratedRegex(@"^http://127\.0\.0\.1:\d+/hooks/?\?(?:[^#]*&)?source=claude-usage-tray(?:&[^#]*)?$", RegexOptions.IgnoreCase)]
     private static partial Regex OwnUrlRegex();
 
     private readonly string _settingsPath;
@@ -58,6 +64,9 @@ public sealed partial class ClaudeHookInstaller
 
     public string SettingsPath => _settingsPath;
 
+    /// <summary>Test seam: runs after the temp file is written and before the file is checked and renamed.</summary>
+    internal Action? BeforeCommit { get; set; }
+
     /// <summary>Points the tray's hooks at <paramref name="url"/>, replacing any earlier entry of the tray.</summary>
     /// <returns><c>true</c> when the file was written.</returns>
     /// <exception cref="InvalidDataException">The file is not a JSON object (nothing was written).</exception>
@@ -71,6 +80,11 @@ public sealed partial class ClaudeHookInstaller
         root["hooks"] = hooks;
         foreach ((string name, string? matcher, int timeout) in _events)
         {
+            if (hooks[name] is not null && hooks[name] is not JsonArray)
+            {
+                _log?.Error($"Claude Code settings: hooks.{name} is not an array, left untouched: {_settingsPath}");
+                throw new InvalidDataException($"{_settingsPath}: expected hooks.{name} to be an array.");
+            }
             if (hooks[name] is not JsonArray groups)
             {
                 groups = [];
@@ -94,7 +108,7 @@ public sealed partial class ClaudeHookInstaller
     {
         try
         {
-            JsonObject? root = Read();
+            JsonObject? root = Read(_settingsPath);
             return root?["hooks"] is JsonObject hooks && hooks.Any(x => x.Value is JsonArray groups && groups
                 .OfType<JsonObject>().Any(g => g["hooks"] is JsonArray list && list.OfType<JsonObject>()
                     .Any(h => IsOwn(h) && string.Equals(GetString(h, "url"), url, StringComparison.OrdinalIgnoreCase))));
@@ -107,23 +121,47 @@ public sealed partial class ClaudeHookInstaller
 
     private bool Change(Action<JsonObject> change)
     {
-        JsonObject root = Read() ?? [];
-        string before = root.ToJsonString(_writeOptions);
-        change(root);
-        string after = root.ToJsonString(_writeOptions);
-        if (after == before)
-            return false;
-        Write(after);
-        _log?.Info($"Claude Code hooks updated in {_settingsPath}");
-        return true;
+        for (int attempt = 0; attempt < MaxWriteAttempts; attempt++)
+        {
+            string target = ResolveTarget();
+            FileStamp? stamp = Stamp(target);
+            JsonObject root = Read(target) ?? [];
+            string before = root.ToJsonString(_writeOptions);
+            change(root);
+            string after = root.ToJsonString(_writeOptions);
+            if (after == before)
+                return false;
+            if (TryWrite(target, after, stamp))
+            {
+                _log?.Info($"Claude Code hooks updated in {target}");
+                return true;
+            }
+            _log?.Info($"Claude Code settings changed while updating the hooks, trying again: {target}");
+        }
+        throw new IOException($"{_settingsPath}: the file kept changing, hooks not updated.");
+    }
+
+    /// <summary>The file to read and write: the link target when <c>settings.json</c> is a symlink, else the path itself.</summary>
+    private string ResolveTarget()
+    {
+        FileInfo info = new(_settingsPath);
+        if (info.LinkTarget is not null && info.ResolveLinkTarget(true) is { } target)
+            return target.FullName;
+        return _settingsPath;
+    }
+
+    private static FileStamp? Stamp(string path)
+    {
+        FileInfo info = new(path);
+        return info.Exists ? new FileStamp(info.LastWriteTimeUtc, info.Length) : null;
     }
 
     /// <returns><c>null</c> when the file does not exist or is empty.</returns>
-    private JsonObject? Read()
+    private JsonObject? Read(string path)
     {
-        if (!File.Exists(_settingsPath))
+        if (!File.Exists(path))
             return null;
-        string text = File.ReadAllText(_settingsPath);
+        string text = File.ReadAllText(path);
         if (string.IsNullOrWhiteSpace(text))
             return null;
         JsonNode? node;
@@ -144,14 +182,19 @@ public sealed partial class ClaudeHookInstaller
         return root;
     }
 
-    private void Write(string json)
+    /// <returns><c>false</c> when <paramref name="path"/> no longer looks like it did when <paramref name="stamp"/> was taken (nothing was written).</returns>
+    private bool TryWrite(string path, string json, FileStamp? stamp)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(_settingsPath))!);
-        string tempPath = $"{_settingsPath}.{Environment.ProcessId}.tmp";
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        string tempPath = $"{path}.{Environment.ProcessId}.tmp";
         try
         {
             File.WriteAllText(tempPath, json + Environment.NewLine, new UTF8Encoding(false));
-            File.Move(tempPath, _settingsPath, overwrite: true);
+            BeforeCommit?.Invoke();
+            if (Stamp(path) != stamp)
+                return false;
+            File.Move(tempPath, path, overwrite: true);
+            return true;
         }
         finally
         {
@@ -221,6 +264,8 @@ public sealed partial class ClaudeHookInstaller
         }
         return result;
     }
+
+    private readonly record struct FileStamp(DateTime LastWriteUtc, long Length);
 
     private static string Describe(string name, string? matcher, string url, int? timeout) => $"{name}|{matcher}|{url}|{timeout}";
 
