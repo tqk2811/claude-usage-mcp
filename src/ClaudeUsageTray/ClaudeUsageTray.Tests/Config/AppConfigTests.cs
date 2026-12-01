@@ -54,4 +54,28 @@ public sealed class AppConfigTests : IDisposable
         reloaded.Load();
         Assert.Equal(ConfigData.DefaultTaskMonitorOpacity, reloaded.Current.TaskMonitorOpacity);
     }
+
+    [Theory]
+    [InlineData(100.0, 50.0, 220.0, 80.0)]
+    [InlineData(500.0, 300.0, 500.0, 300.0)]
+    [InlineData(double.NaN, double.PositiveInfinity, null, null)]
+    public void Update_ClampsTaskMonitorSize(double width, double height, double? expectedWidth, double? expectedHeight)
+    {
+        AppConfig config = NewConfig();
+        config.Update(c => c with { TaskMonitorWidth = width, TaskMonitorHeight = height });
+        Assert.Equal(expectedWidth, config.Current.TaskMonitorWidth);
+        Assert.Equal(expectedHeight, config.Current.TaskMonitorHeight);
+    }
+
+    [Fact]
+    public void TaskMonitorSize_DefaultsToNull_AndSurvivesReload()
+    {
+        AppConfig config = NewConfig();
+        Assert.Null(config.Current.TaskMonitorWidth);
+        config.Update(c => c with { TaskMonitorWidth = 400, TaskMonitorHeight = 250 });
+        AppConfig reloaded = new(config.FilePath);
+        reloaded.Load();
+        Assert.Equal(400, reloaded.Current.TaskMonitorWidth);
+        Assert.Equal(250, reloaded.Current.TaskMonitorHeight);
+    }
 }

@@ -187,8 +187,9 @@ public sealed class TaskMonitorController : IDisposable
     {
         _viewModel = new TaskMonitorViewModel(_registry, _time);
         _window = new TaskMonitorWindow(_viewModel, config.Theme, config.TaskMonitorLeft, config.TaskMonitorTop,
-            config.TaskMonitorOpacity, config.TaskMonitorClickThrough);
+            config.TaskMonitorWidth, config.TaskMonitorHeight, config.TaskMonitorOpacity, config.TaskMonitorClickThrough);
         _window.Moved += OnWindowMoved;
+        _window.Resized += OnWindowMoved;
         _window.Show();
     }
 
@@ -197,23 +198,25 @@ public sealed class TaskMonitorController : IDisposable
         if (_window is null)
             return;
         _window.Moved -= OnWindowMoved;
+        _window.Resized -= OnWindowMoved;
         _window.CloseForGood();
         _window = null;
         _viewModel = null;
     }
 
+    /// <summary>Saves the position and size after a drag or a resize.</summary>
     private void OnWindowMoved(object? sender, EventArgs e)
     {
         if (_window is not { } window)
             return;
-        double left = window.Left, top = window.Top;
+        double left = window.Left, top = window.Top, width = window.Width, height = window.Height;
         try
         {
-            _config.Update(c => c with { TaskMonitorLeft = left, TaskMonitorTop = top });
+            _config.Update(c => c with { TaskMonitorLeft = left, TaskMonitorTop = top, TaskMonitorWidth = width, TaskMonitorHeight = height });
         }
         catch (Exception ex)
         {
-            _log.Error("Could not save the task monitor position", ex);
+            _log.Error("Could not save the task monitor position and size", ex);
         }
     }
 

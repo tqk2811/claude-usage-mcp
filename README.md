@@ -79,7 +79,7 @@ section: copy the command, Register/Unregister) or by hand:
 `claude mcp add --scope user --transport http claude-usage http://127.0.0.1:52417/mcp`
 
 Task monitor (off by default; tray menu **Task monitor** or the switch in Settings): a small always-on-top overlay
-(no title bar, close button, taskbar entry or Alt+Tab entry; drag it from anywhere, position remembered; follows the
+(no title bar, close button, taskbar entry or Alt+Tab entry; drag it from anywhere, resize it by its border or corners, position and size remembered; follows the
 theme; semi-transparent with an opacity slider in Settings, optionally click-through so mouse clicks reach the window
 under it; it only goes away when you turn the monitor off) listing what runs in the background
 of the open Claude Code sessions: shell commands started with `run_in_background`, background subagents (description,

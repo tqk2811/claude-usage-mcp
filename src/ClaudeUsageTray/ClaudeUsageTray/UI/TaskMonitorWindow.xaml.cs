@@ -15,12 +15,15 @@ namespace ClaudeUsageTray.UI;
 /// <summary>
 /// Overlay listing the background tasks of open Claude Code sessions: no title bar and no close button, always on
 /// top, not in the taskbar or Alt+Tab, never takes focus when shown, semi-transparent (<see cref="ApplyOverlay"/>),
-/// dragged from any point, optionally click-through. It cannot be closed by the user (Alt+F4 is ignored); the owner
+/// dragged from any point, resized by its border (fixed size, content scrolls), optionally click-through. It cannot be closed by the user (Alt+F4 is ignored); the owner
 /// ends it with <see cref="CloseForGood"/>. The running times tick once a second only while it is visible.
 /// </summary>
 public partial class TaskMonitorWindow : Window
 {
     private const double EdgeMargin = 12;
+    /// <summary>Width of the resize border (same as <c>WindowChrome.ResizeBorderThickness</c> in the XAML); a press there is a resize, never a drag.</summary>
+    private const double ResizeBorder = 6;
+    private static readonly TimeSpan ResizeSaveDelay = TimeSpan.FromMilliseconds(300);
     /// <summary>Part of the window that must stay inside the screens when a saved position is restored.</summary>
     private const double MinVisible = 60;
 
@@ -31,14 +34,18 @@ public partial class TaskMonitorWindow : Window
 
     private readonly TaskMonitorViewModel _viewModel;
     private readonly DispatcherTimer _ticker;
+    private readonly DispatcherTimer _resizeDebounce;
+    private Size _reportedSize;
     private ThemeMode _theme;
     private bool _clickThrough;
     private bool _closingForGood;
 
-    public TaskMonitorWindow(TaskMonitorViewModel viewModel, ThemeMode theme, double? left, double? top, double opacity, bool clickThrough)
+    public TaskMonitorWindow(TaskMonitorViewModel viewModel, ThemeMode theme, double? left, double? top, double? width, double? height,
+        double opacity, bool clickThrough)
     {
         _viewModel = viewModel;
         InitializeComponent();
+        ApplySize(width, height);
         DataContext = viewModel;
         ApplyTheme(theme);
         ApplyOverlay(opacity, clickThrough);
@@ -46,6 +53,9 @@ public partial class TaskMonitorWindow : Window
 
         _ticker = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => _viewModel.Tick(), Dispatcher);
         _ticker.Stop();
+        _resizeDebounce = new DispatcherTimer(ResizeSaveDelay, DispatcherPriority.Background, OnResizeSettled, Dispatcher);
+        _resizeDebounce.Stop();
+        SizeChanged += OnSizeChanged;
         IsVisibleChanged += OnIsVisibleChanged;
         Loaded += OnLoaded;
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
@@ -54,6 +64,9 @@ public partial class TaskMonitorWindow : Window
 
     /// <summary>The user dropped the window somewhere else (DIP coordinates in <see cref="Window.Left"/>/<see cref="Window.Top"/>).</summary>
     public event EventHandler? Moved;
+
+    /// <summary>The user finished resizing (debounced); read <see cref="Window.Left"/>, <see cref="Window.Top"/>, <see cref="FrameworkElement.Width"/>, <see cref="FrameworkElement.Height"/>.</summary>
+    public event EventHandler? Resized;
 
     public void ApplyTheme(ThemeMode mode)
     {
@@ -97,6 +110,8 @@ public partial class TaskMonitorWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _ticker.Stop();
+        _resizeDebounce.Stop();
+        SizeChanged -= OnSizeChanged;
         IsVisibleChanged -= OnIsVisibleChanged;
         Loaded -= OnLoaded;
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
@@ -113,6 +128,16 @@ public partial class TaskMonitorWindow : Window
         int style = GetWindowLong(handle, GwlExStyle) | WsExToolWindow;
         style = _clickThrough ? style | WsExTransparent | WsExLayered : style & ~WsExTransparent;
         SetWindowLong(handle, GwlExStyle, style);
+    }
+
+    /// <summary>Saved size (or the default), at least the minimum and at most the virtual screen; the content never changes it.</summary>
+    private void ApplySize(double? width, double? height)
+    {
+        Width = Math.Clamp(width ?? ConfigData.DefaultTaskMonitorWidth, ConfigData.MinTaskMonitorWidth,
+            Math.Max(ConfigData.MinTaskMonitorWidth, SystemParameters.VirtualScreenWidth));
+        Height = Math.Clamp(height ?? ConfigData.DefaultTaskMonitorHeight, ConfigData.MinTaskMonitorHeight,
+            Math.Max(ConfigData.MinTaskMonitorHeight, SystemParameters.VirtualScreenHeight));
+        _reportedSize = new Size(Width, Height);
     }
 
     /// <summary>Saved position when it still lies on a screen, otherwise the top-right corner of the work area.</summary>
@@ -132,12 +157,12 @@ public partial class TaskMonitorWindow : Window
         Top = work.Top + EdgeMargin;
     }
 
-    /// <summary>Pulls the window back so that at least <see cref="MinVisible"/> of it is inside the screens (the height is only known after layout).</summary>
+    /// <summary>Pulls the window back so that at least <see cref="MinVisible"/> of it is inside the screens.</summary>
     private void KeepOnScreen()
     {
         double right = SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth;
         double bottom = SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight;
-        double height = ActualHeight > 0 ? ActualHeight : MinVisible;
+        double height = double.IsFinite(Height) ? Height : MinVisible;
         Left = Math.Clamp(Left, SystemParameters.VirtualScreenLeft - Width + MinVisible, right - MinVisible);
         Top = Math.Clamp(Top, SystemParameters.VirtualScreenTop, Math.Max(SystemParameters.VirtualScreenTop, bottom - Math.Min(height, MinVisible)));
     }
@@ -147,6 +172,24 @@ public partial class TaskMonitorWindow : Window
         SolidColorBrush brush = new((Color)ColorConverter.ConvertFromString(color));
         brush.Freeze();
         Resources[key] = brush;
+    }
+
+    /// <summary>Restarts the debounce on every size change; the save happens once the user stops dragging the border.</summary>
+    private void OnSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        _resizeDebounce.Stop();
+        _resizeDebounce.Start();
+    }
+
+    private void OnResizeSettled(object? sender, EventArgs e)
+    {
+        _resizeDebounce.Stop();
+        Size size = new(Width, Height);
+        if (size == _reportedSize)
+            return;
+        _reportedSize = size;
+        KeepOnScreen();
+        Resized?.Invoke(this, EventArgs.Empty);
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e) => KeepOnScreen();
@@ -177,6 +220,10 @@ public partial class TaskMonitorWindow : Window
     private void OnMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (e.ButtonState != MouseButtonState.Pressed || _clickThrough)
+            return;
+        // The border is the resize area (WindowChrome answers WM_NCHITTEST there); never start a drag from it.
+        Point p = e.GetPosition(this);
+        if (p.X < ResizeBorder || p.Y < ResizeBorder || p.X > ActualWidth - ResizeBorder || p.Y > ActualHeight - ResizeBorder)
             return;
         double left = Left, top = Top;
         DragMove();

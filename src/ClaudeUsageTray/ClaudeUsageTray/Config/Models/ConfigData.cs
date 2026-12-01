@@ -16,6 +16,10 @@ public sealed record ConfigData
     public const double MinTaskMonitorOpacity = 0.3;
     public const double MaxTaskMonitorOpacity = 1.0;
     public const double DefaultTaskMonitorOpacity = 0.85;
+    public const double MinTaskMonitorWidth = 220;
+    public const double MinTaskMonitorHeight = 80;
+    public const double DefaultTaskMonitorWidth = 340;
+    public const double DefaultTaskMonitorHeight = 160;
 
     public ThemeMode Theme { get; set; } = ThemeMode.System;
 
@@ -47,6 +51,11 @@ public sealed record ConfigData
     public double? TaskMonitorLeft { get; set; }
 
     public double? TaskMonitorTop { get; set; }
+
+    /// <summary>Size the user gave the task monitor window (DIP, at least the <c>MinTaskMonitor*</c> values); <c>null</c> = <see cref="DefaultTaskMonitorWidth"/> x <see cref="DefaultTaskMonitorHeight"/>.</summary>
+    public double? TaskMonitorWidth { get; set; }
+
+    public double? TaskMonitorHeight { get; set; }
 
     /// <summary>Opacity of the whole task monitor overlay, kept within [<see cref="MinTaskMonitorOpacity"/>, <see cref="MaxTaskMonitorOpacity"/>].</summary>
     public double TaskMonitorOpacity { get; set; } = DefaultTaskMonitorOpacity;

@@ -47,9 +47,13 @@ public class TaskMonitorWindowTests
 
             foreach (ThemeMode theme in Enum.GetValues<ThemeMode>())
             {
-                TaskMonitorWindow window = new(viewModel, theme, null, null, 0.85, false);
-                ((FrameworkElement)window.Content).Measure(new Size(340, double.PositiveInfinity));
-                Assert.True(((FrameworkElement)window.Content).DesiredSize.Height > 0);
+                TaskMonitorWindow window = new(viewModel, theme, null, null, null, null, 0.85, false);
+                Assert.Equal(340, window.Width);
+                Assert.Equal(160, window.Height);
+                FrameworkElement content = (FrameworkElement)window.Content;
+                content.Measure(new Size(window.Width, window.Height));
+                Assert.True(content.DesiredSize.Height > 0);
+                Assert.True(content.DesiredSize.Height <= 160);
                 window.CloseForGood();
             }
         });

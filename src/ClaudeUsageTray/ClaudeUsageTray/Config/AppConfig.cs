@@ -92,6 +92,8 @@ public sealed class AppConfig
         Weekly = Normalize(data.Weekly ?? IconSettings.CreateWeeklyDefault()),
         TaskMonitorLeft = double.IsFinite(data.TaskMonitorLeft ?? 0) ? data.TaskMonitorLeft : null,
         TaskMonitorTop = double.IsFinite(data.TaskMonitorTop ?? 0) ? data.TaskMonitorTop : null,
+        TaskMonitorWidth = data.TaskMonitorWidth is double w && double.IsFinite(w) ? Math.Max(w, ConfigData.MinTaskMonitorWidth) : null,
+        TaskMonitorHeight = data.TaskMonitorHeight is double h && double.IsFinite(h) ? Math.Max(h, ConfigData.MinTaskMonitorHeight) : null,
         TaskMonitorOpacity = double.IsFinite(data.TaskMonitorOpacity)
             ? Math.Clamp(data.TaskMonitorOpacity, ConfigData.MinTaskMonitorOpacity, ConfigData.MaxTaskMonitorOpacity)
             : ConfigData.DefaultTaskMonitorOpacity,
