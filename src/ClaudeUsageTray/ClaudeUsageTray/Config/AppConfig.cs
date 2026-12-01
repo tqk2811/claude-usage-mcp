@@ -1,6 +1,7 @@
 using System.Text.Json;
 using ClaudeUsageTray.Config.Enums;
 using ClaudeUsageTray.Config.Models;
+using ClaudeUsageTray.Helpers;
 
 namespace ClaudeUsageTray.Config;
 
@@ -78,13 +79,7 @@ public sealed class AppConfig
     }
 
     private void Save(ConfigData data)
-    {
-        string json = JsonSerializer.Serialize(data, ConfigJsonContext.Default.ConfigData);
-        Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
-        string tempPath = _filePath + ".tmp";
-        File.WriteAllText(tempPath, json);
-        File.Move(tempPath, _filePath, overwrite: true);
-    }
+        => AtomicFileWriter.Write(_filePath, JsonSerializer.Serialize(data, ConfigJsonContext.Default.ConfigData));
 
     private static ConfigData Normalize(ConfigData data) => data with
     {

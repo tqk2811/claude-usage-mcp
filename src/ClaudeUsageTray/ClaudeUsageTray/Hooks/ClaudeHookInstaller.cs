@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -124,7 +123,7 @@ public sealed partial class ClaudeHookInstaller
     {
         for (int attempt = 0; attempt < MaxWriteAttempts; attempt++)
         {
-            string target = ResolveTarget();
+            string target = AtomicFileWriter.ResolveTarget(_settingsPath);
             FileStamp? stamp = Stamp(target);
             JsonObject root = Read(target) ?? [];
             string before = root.ToJsonString(_writeOptions);
@@ -132,7 +131,11 @@ public sealed partial class ClaudeHookInstaller
             string after = root.ToJsonString(_writeOptions);
             if (after == before)
                 return false;
-            if (TryWrite(target, after, stamp))
+            if (AtomicFileWriter.Write(target, after + Environment.NewLine, () =>
+            {
+                BeforeCommit?.Invoke();
+                return Stamp(target) == stamp;
+            }))
             {
                 _log?.Info($"Claude Code hooks updated in {target}");
                 return true;
@@ -140,15 +143,6 @@ public sealed partial class ClaudeHookInstaller
             _log?.Info($"Claude Code settings changed while updating the hooks, trying again: {target}");
         }
         throw new IOException($"{_settingsPath}: the file kept changing, hooks not updated.");
-    }
-
-    /// <summary>The file to read and write: the link target when <c>settings.json</c> is a symlink, else the path itself.</summary>
-    private string ResolveTarget()
-    {
-        FileInfo info = new(_settingsPath);
-        if (info.LinkTarget is not null && info.ResolveLinkTarget(true) is { } target)
-            return target.FullName;
-        return _settingsPath;
     }
 
     private static FileStamp? Stamp(string path)
@@ -181,27 +175,6 @@ public sealed partial class ClaudeHookInstaller
             throw new InvalidDataException($"{_settingsPath}: expected a JSON object with an object \"hooks\".");
         }
         return root;
-    }
-
-    /// <returns><c>false</c> when <paramref name="path"/> no longer looks like it did when <paramref name="stamp"/> was taken (nothing was written).</returns>
-    private bool TryWrite(string path, string json, FileStamp? stamp)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-        string tempPath = $"{path}.{Environment.ProcessId}.tmp";
-        try
-        {
-            File.WriteAllText(tempPath, json + Environment.NewLine, new UTF8Encoding(false));
-            BeforeCommit?.Invoke();
-            if (Stamp(path) != stamp)
-                return false;
-            File.Move(tempPath, path, overwrite: true);
-            return true;
-        }
-        finally
-        {
-            if (File.Exists(tempPath))
-                File.Delete(tempPath);
-        }
     }
 
     /// <summary>Drops the tray's hooks, then matcher groups and events left empty by that (not ones that were already empty).</summary>
