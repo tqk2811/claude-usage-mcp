@@ -82,6 +82,7 @@ Starting with default settings.</value></data>
   <data name="TaskKindMonitor" xml:space="preserve"><value>Monitor</value></data>
   <data name="TaskMonitorHeader" xml:space="preserve"><value>Task monitor</value></data>
   <data name="TaskMonitorDescription" xml:space="preserve"><value>Small always-on-top window with the background shells, subagents and workflows of open Claude Code sessions. Turning it on adds http hooks to ~/.claude/settings.json; turning it off removes them.</value></data>
+  <data name="TaskMonitorHooksFailed" xml:space="preserve"><value>Could not install the Claude Code hooks: {0}</value></data>
   <data name="TaskMonitorSettingsFailed" xml:space="preserve"><value>Could not update the Claude Code settings {0}:
 {1}</value></data>
 </root>

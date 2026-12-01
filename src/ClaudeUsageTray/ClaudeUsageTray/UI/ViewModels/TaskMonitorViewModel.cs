@@ -13,6 +13,7 @@ public sealed class TaskMonitorViewModel : ObservableObject
     private readonly TaskRegistry _registry;
     private readonly TimeProvider _time;
     private bool _isEmpty = true;
+    private string? _errorText;
 
     public TaskMonitorViewModel(TaskRegistry registry, TimeProvider time)
     {
@@ -28,6 +29,19 @@ public sealed class TaskMonitorViewModel : ObservableObject
         get => _isEmpty;
         private set => SetField(ref _isEmpty, value);
     }
+
+    /// <summary>One-line problem shown under the list (e.g. the hooks could not be installed); <c>null</c> hides it.</summary>
+    public string? ErrorText
+    {
+        get => _errorText;
+        set
+        {
+            if (SetField(ref _errorText, value))
+                OnPropertyChanged(nameof(HasError));
+        }
+    }
+
+    public bool HasError => !string.IsNullOrEmpty(_errorText);
 
     /// <summary>Rebuilds the list from the registry (a handful of rows: no diffing needed).</summary>
     public void Reload()

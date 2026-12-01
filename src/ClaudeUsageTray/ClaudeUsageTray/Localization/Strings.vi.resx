@@ -82,6 +82,7 @@ Dùng cài đặt mặc định.</value></data>
   <data name="TaskKindMonitor" xml:space="preserve"><value>Monitor</value></data>
   <data name="TaskMonitorHeader" xml:space="preserve"><value>Theo dõi task</value></data>
   <data name="TaskMonitorDescription" xml:space="preserve"><value>Cửa sổ nhỏ luôn nằm trên cùng, liệt kê lệnh shell chạy nền, subagent và workflow của các phiên Claude Code đang mở. Bật thì thêm hook http vào ~/.claude/settings.json; tắt thì gỡ ra.</value></data>
+  <data name="TaskMonitorHooksFailed" xml:space="preserve"><value>Không cài được hook Claude Code: {0}</value></data>
   <data name="TaskMonitorSettingsFailed" xml:space="preserve"><value>Không cập nhật được cài đặt Claude Code {0}:
 {1}</value></data>
 </root>

@@ -13,7 +13,9 @@ public abstract class ObservableObject : INotifyPropertyChanged
         if (EqualityComparer<T>.Default.Equals(field, value))
             return false;
         field = value;
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+        OnPropertyChanged(name);
         return true;
     }
+
+    protected void OnPropertyChanged(string? name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }

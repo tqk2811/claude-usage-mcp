@@ -35,6 +35,8 @@ public sealed class TaskMonitorController : IDisposable
     private TaskMonitorViewModel? _viewModel;
     /// <summary>URL the hooks were installed with in this run; <c>null</c> = not installed by this run.</summary>
     private string? _hookUrl;
+    /// <summary>Why the last hook install failed; <c>null</c> = none. Shown in the window until a later install works.</summary>
+    private string? _hookError;
     private volatile bool _active;
 
     public TaskMonitorController(AppConfig config, TaskRegistry registry, HookEventParser parser, TranscriptWatcher watcher,
@@ -57,6 +59,8 @@ public sealed class TaskMonitorController : IDisposable
         _config.Changed += OnConfigChanged;
         _registry.Changed += OnRegistryChanged;
         LocalizationManager.Instance.CultureChanged += OnCultureChanged;
+        if (!_config.Current.TaskMonitorEnabled)
+            RemoveStaleHooks();
         Apply();
     }
 
@@ -95,6 +99,19 @@ public sealed class TaskMonitorController : IDisposable
 
     public void Toggle() => SetEnabled(!IsEnabled);
 
+    /// <summary>The setting is off but hooks from an earlier run (or a crash) are still in the file: take them out.</summary>
+    private void RemoveStaleHooks()
+    {
+        try
+        {
+            _installer.Uninstall(); // writes nothing when the file has no hooks of the tray
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Could not remove the Claude Code hooks left from an earlier run", ex);
+        }
+    }
+
     private void OnConfigChanged(object? sender, EventArgs e) => Apply();
 
     private void Apply()
@@ -109,10 +126,14 @@ public sealed class TaskMonitorController : IDisposable
                 {
                     _installer.Install(url);
                     _hookUrl = url;
+                    _hookError = null;
                 }
                 catch (Exception ex)
                 {
                     _log.Error("Could not install the Claude Code hooks", ex);
+                    // Forget the old URL so the next Apply tries again instead of assuming the old hooks are right.
+                    _hookUrl = null;
+                    _hookError = ex.Message;
                     ShowSettingsError(ex);
                     if (!_active)
                     {
@@ -132,6 +153,7 @@ public sealed class TaskMonitorController : IDisposable
             {
                 _window?.ApplyTheme(config.Theme);
             }
+            ShowHookError();
             return;
         }
 
@@ -151,6 +173,13 @@ public sealed class TaskMonitorController : IDisposable
             ShowSettingsError(ex);
         }
         _hookUrl = null;
+        _hookError = null;
+    }
+
+    private void ShowHookError()
+    {
+        if (_viewModel is not null)
+            _viewModel.ErrorText = _hookError is null ? null : LocalizationManager.Instance.Format("TaskMonitorHooksFailed", _hookError);
     }
 
     private void ShowWindow(ConfigData config)
@@ -195,7 +224,11 @@ public sealed class TaskMonitorController : IDisposable
         => _dispatcher.BeginInvoke(() => _viewModel?.Reload(), DispatcherPriority.Background);
 
     /// <summary>Kind labels are baked into the rows.</summary>
-    private void OnCultureChanged(object? sender, EventArgs e) => _viewModel?.Reload();
+    private void OnCultureChanged(object? sender, EventArgs e)
+    {
+        _viewModel?.Reload();
+        ShowHookError();
+    }
 
     private void ShowSettingsError(Exception ex)
         => MessageBox.Show(LocalizationManager.Instance.Format("TaskMonitorSettingsFailed", _installer.SettingsPath, ex.Message),
