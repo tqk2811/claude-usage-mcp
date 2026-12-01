@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using ClaudeUsageTray.Diagnostics;
+using ClaudeUsageTray.Helpers;
 
 namespace ClaudeUsageTray.Hooks;
 
@@ -111,7 +112,7 @@ public sealed partial class ClaudeHookInstaller
             JsonObject? root = Read(_settingsPath);
             return root?["hooks"] is JsonObject hooks && hooks.Any(x => x.Value is JsonArray groups && groups
                 .OfType<JsonObject>().Any(g => g["hooks"] is JsonArray list && list.OfType<JsonObject>()
-                    .Any(h => IsOwn(h) && string.Equals(GetString(h, "url"), url, StringComparison.OrdinalIgnoreCase))));
+                    .Any(h => IsOwn(h) && string.Equals(h.GetString("url"), url, StringComparison.OrdinalIgnoreCase))));
         }
         catch (InvalidDataException)
         {
@@ -257,7 +258,7 @@ public sealed partial class ClaudeHookInstaller
                 {
                     int? timeout = hook["timeout"] is JsonValue t && t.TryGetValue(out int seconds) ? seconds : null;
                     result.Add(list.Count == 1 && group.Count == (group.ContainsKey("matcher") ? 2 : 1)
-                        ? Describe(name, GetString(group, "matcher"), GetString(hook, "url")!, timeout)
+                        ? Describe(name, group.GetString("matcher"), hook.GetString("url")!, timeout)
                         : "shared|" + name);
                 }
             }
@@ -270,8 +271,5 @@ public sealed partial class ClaudeHookInstaller
     private static string Describe(string name, string? matcher, string url, int? timeout) => $"{name}|{matcher}|{url}|{timeout}";
 
     private static bool IsOwn(JsonObject hook)
-        => GetString(hook, "type") == "http" && GetString(hook, "url") is { } url && OwnUrlRegex().IsMatch(url);
-
-    private static string? GetString(JsonObject obj, string name)
-        => obj[name] is JsonValue value && value.TryGetValue(out string? s) ? s : null;
+        => hook.GetString("type") == "http" && hook.GetString("url") is { } url && OwnUrlRegex().IsMatch(url);
 }

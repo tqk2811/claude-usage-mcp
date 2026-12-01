@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using ClaudeUsageTray.Diagnostics;
+using ClaudeUsageTray.Helpers;
 using ClaudeUsageTray.Tasks.Enums;
 using ClaudeUsageTray.Tasks.Models;
 
@@ -46,27 +47,27 @@ public sealed partial class HookEventParser
 
     public HookEvent? Parse(JsonObject root)
     {
-        string? sessionId = GetString(root, "session_id");
+        string? sessionId = root.GetString("session_id");
         if (string.IsNullOrEmpty(sessionId))
             return null;
         HookEvent baseEvent = new()
         {
             Kind = HookEventKind.Activity,
             SessionId = sessionId,
-            Cwd = GetString(root, "cwd"),
-            TranscriptPath = GetString(root, "transcript_path"),
+            Cwd = root.GetString("cwd"),
+            TranscriptPath = root.GetString("transcript_path"),
         };
 
-        switch (GetString(root, "hook_event_name"))
+        switch (root.GetString("hook_event_name"))
         {
             case "SessionEnd":
                 return baseEvent with { Kind = HookEventKind.SessionEnded };
             case "SubagentStart":
-                return GetString(root, "agent_id") is { Length: > 0 } startedId
+                return root.GetString("agent_id") is { Length: > 0 } startedId
                     ? baseEvent with { Kind = HookEventKind.SubagentStarted, TaskId = startedId }
                     : baseEvent;
             case "SubagentStop":
-                return GetString(root, "agent_id") is { Length: > 0 } stoppedId
+                return root.GetString("agent_id") is { Length: > 0 } stoppedId
                     ? baseEvent with { Kind = HookEventKind.SubagentStopped, TaskId = stoppedId }
                     : baseEvent;
             case "Stop":
@@ -82,7 +83,7 @@ public sealed partial class HookEventParser
 
     private HookEvent ParsePostToolUse(JsonObject root, HookEvent baseEvent)
     {
-        string? toolName = GetString(root, "tool_name");
+        string? toolName = root.GetString("tool_name");
         JsonObject? input = root["tool_input"] as JsonObject;
         JsonNode? response = root["tool_response"];
         switch (toolName)
@@ -90,9 +91,9 @@ public sealed partial class HookEventParser
             case "Bash":
             case "PowerShell":
             {
-                if (input is null || !GetBool(input, "run_in_background"))
+                if (input is null || !input.GetBool("run_in_background"))
                     return baseEvent;
-                string? id = (response as JsonObject) is { } obj ? GetString(obj, "backgroundTaskId") : null;
+                string? id = (response as JsonObject) is { } obj ? obj.GetString("backgroundTaskId") : null;
                 id ??= FindBackgroundIdInText(response);
                 if (string.IsNullOrEmpty(id))
                 {
@@ -104,15 +105,15 @@ public sealed partial class HookEventParser
                     Kind = HookEventKind.TaskStarted,
                     TaskId = id,
                     TaskKind = TaskKind.Shell,
-                    Description = FirstNonEmpty(GetString(input, "description"), GetString(input, "command")) ?? toolName,
+                    Description = FirstNonEmpty(input.GetString("description"), input.GetString("command")) ?? toolName,
                 };
             }
             case "Agent":
             {
                 // Only background launches; a foreground Agent call has already finished when PostToolUse fires.
-                if (response is not JsonObject obj || GetString(obj, "status") != "async_launched")
+                if (response is not JsonObject obj || obj.GetString("status") != "async_launched")
                     return baseEvent;
-                string? id = GetString(obj, "agentId");
+                string? id = obj.GetString("agentId");
                 if (string.IsNullOrEmpty(id))
                 {
                     _log?.Warn("Background Agent call without agentId");
@@ -123,9 +124,9 @@ public sealed partial class HookEventParser
                     Kind = HookEventKind.TaskStarted,
                     TaskId = id,
                     TaskKind = TaskKind.Subagent,
-                    Description = FirstNonEmpty(GetString(obj, "description"), input is null ? null : GetString(input, "description"))
-                        ?? (input is null ? null : GetString(input, "subagent_type")) ?? "Agent",
-                    Model = FirstNonEmpty(GetString(obj, "resolvedModel"), input is null ? null : GetString(input, "model")),
+                    Description = FirstNonEmpty(obj.GetString("description"), input.GetString("description"))
+                        ?? (input.GetString("subagent_type")) ?? "Agent",
+                    Model = FirstNonEmpty(obj.GetString("resolvedModel"), input.GetString("model")),
                 };
             }
             case "Workflow":
@@ -144,15 +145,15 @@ public sealed partial class HookEventParser
                     TaskId = id,
                     TaskKind = toolName == "Workflow" ? TaskKind.Workflow : TaskKind.Monitor,
                     Description = FirstNonEmpty(
-                        input is null ? null : GetString(input, "description"),
-                        response is JsonObject r ? GetString(r, "description") : null,
-                        input is null ? null : GetString(input, "name")) ?? toolName,
+                        input.GetString("description"),
+                        response is JsonObject r ? r.GetString("description") : null,
+                        input.GetString("name")) ?? toolName,
                 };
             }
             case "TaskStop":
             {
-                string? id = input is null ? null : FirstNonEmpty(GetString(input, "task_id"), GetString(input, "shell_id"));
-                id ??= response is JsonObject obj ? GetString(obj, "task_id") : null;
+                string? id = FirstNonEmpty(input.GetString("task_id"), input.GetString("shell_id"));
+                id ??= response is JsonObject obj ? obj.GetString("task_id") : null;
                 return string.IsNullOrEmpty(id) ? baseEvent : baseEvent with { Kind = HookEventKind.TaskStopped, TaskId = id };
             }
             default:
@@ -165,8 +166,8 @@ public sealed partial class HookEventParser
         List<BackgroundTaskInfo> result = [];
         foreach (JsonNode? node in tasks)
         {
-            if (node is JsonObject obj && GetString(obj, "id") is { Length: > 0 } id)
-                result.Add(new BackgroundTaskInfo(id, GetString(obj, "type") ?? ""));
+            if (node is JsonObject obj && obj.GetString("id") is { Length: > 0 } id)
+                result.Add(new BackgroundTaskInfo(id, obj.GetString("type") ?? ""));
         }
         return result;
     }
@@ -175,7 +176,7 @@ public sealed partial class HookEventParser
     {
         foreach (string field in _genericIdFields)
         {
-            if (GetString(response, field) is { Length: > 0 } id)
+            if (response.GetString(field) is { Length: > 0 } id)
                 return id;
         }
         return null;
@@ -186,7 +187,7 @@ public sealed partial class HookEventParser
         string? text = response switch
         {
             JsonValue value when value.TryGetValue(out string? s) => s,
-            JsonObject obj => GetString(obj, "stdout"),
+            JsonObject obj => obj.GetString("stdout"),
             _ => null,
         };
         if (text is null)
@@ -197,10 +198,4 @@ public sealed partial class HookEventParser
 
     private static string? FirstNonEmpty(params string?[] values)
         => values.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))?.Trim();
-
-    private static string? GetString(JsonObject obj, string name)
-        => obj[name] is JsonValue value && value.TryGetValue(out string? s) ? s : null;
-
-    private static bool GetBool(JsonObject obj, string name)
-        => obj[name] is JsonValue value && value.TryGetValue(out bool b) && b;
 }

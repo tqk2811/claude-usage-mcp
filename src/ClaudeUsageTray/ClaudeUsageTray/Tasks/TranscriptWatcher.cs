@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using ClaudeUsageTray.Diagnostics;
+using ClaudeUsageTray.Helpers;
 using ClaudeUsageTray.Tasks.Models;
 
 namespace ClaudeUsageTray.Tasks;
@@ -120,8 +121,8 @@ public sealed partial class TranscriptWatcher : IDisposable
             return [];
         }
         // Only the queue line: the same text repeats later in a user message, and a user may quote one too.
-        if (root is null || GetString(root, "type") != "queue-operation" || GetString(root, "operation") != "enqueue"
-            || GetString(root, "content") is not { } content)
+        if (root is null || root.GetString("type") != "queue-operation" || root.GetString("operation") != "enqueue"
+            || root.GetString("content") is not { } content)
             return [];
         List<TaskNotification> result = [];
         foreach (Match block in NotificationRegex().Matches(content))
@@ -223,9 +224,6 @@ public sealed partial class TranscriptWatcher : IDisposable
             _log?.Error("Transcript poll failed", ex);
         }
     }
-
-    private static string? GetString(JsonObject obj, string name)
-        => obj[name] is JsonValue value && value.TryGetValue(out string? s) ? s : null;
 
     private sealed class FileState(string path)
     {

@@ -1,6 +1,7 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ClaudeUsageTray.Helpers;
 using ClaudeUsageTray.Usage;
 using ClaudeUsageTray.Usage.Models;
 
@@ -92,10 +93,10 @@ public sealed class McpRequestHandler
             throw new JsonRpcException(-32602, $"Unknown tool: {name ?? "undefined"}");
         try
         {
-            UsageResult usage = await _usage.GetAsync(IsTrue(args?["force"]));
+            UsageResult usage = await _usage.GetAsync(args.GetBool("force"));
             List<UsageWindow> windows = UsageFormatter.Summarize(usage.Data);
             JsonObject summary = UsageFormatter.ToSummaryJson(windows);
-            JsonObject payload = IsTrue(args?["raw"])
+            JsonObject payload = args.GetBool("raw")
                 ? new JsonObject { ["summary"] = summary.DeepClone(), ["raw"] = usage.Data.DeepClone() }
                 : (JsonObject)summary.DeepClone();
             // .NET 8 indents with Environment.NewLine; JSON.stringify uses "\n" (string values never hold a raw CR).
@@ -117,8 +118,6 @@ public sealed class McpRequestHandler
             };
         }
     }
-
-    private static bool IsTrue(JsonNode? node) => node is JsonValue v && v.GetValueKind() == JsonValueKind.True;
 
     private static JsonObject BuildTool() => new()
     {
