@@ -1,0 +1,213 @@
+using ClaudeUsageTray.Tasks.Enums;
+using ClaudeUsageTray.Tasks.Models;
+
+namespace ClaudeUsageTray.Tasks;
+
+/// <summary>
+/// Open Claude Code sessions and their background tasks, fed by hook calls (<see cref="Apply"/>) and transcript
+/// notifications (<see cref="CompleteTask"/>). A session is created lazily by the first event carrying its
+/// <c>session_id</c> (<c>SessionStart</c> does not reach <c>http</c> hooks). Thread-safe; <see cref="Changed"/> is
+/// raised outside the lock on the thread that made the change.
+/// </summary>
+public sealed class TaskRegistry
+{
+    /// <summary>Per session, how many stopped/pending agent IDs are remembered before the oldest are forgotten.</summary>
+    private const int MaxRememberedAgents = 256;
+
+    private readonly object _lock = new();
+    private readonly TimeProvider _time;
+    private readonly Dictionary<string, SessionState> _sessions = new(StringComparer.Ordinal);
+    private long _nextOrder;
+
+    public TaskRegistry(TimeProvider time)
+    {
+        _time = time;
+    }
+
+    /// <summary>Raised after any visible change (tasks, sessions, cwd); not for a mere activity timestamp.</summary>
+    public event EventHandler? Changed;
+
+    public void Apply(HookEvent e)
+    {
+        bool changed;
+        lock (_lock)
+            changed = ApplyLocked(e);
+        if (changed)
+            Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>A transcript said the task ended (completed, failed or killed).</summary>
+    public void CompleteTask(string sessionId, string taskId)
+    {
+        bool changed;
+        lock (_lock)
+            changed = _sessions.TryGetValue(sessionId, out SessionState? session) && session.RemoveTask(taskId);
+        if (changed)
+            Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Marks activity seen outside hooks (transcript written at <paramref name="at"/>).</summary>
+    public void Touch(string sessionId, DateTimeOffset at)
+    {
+        lock (_lock)
+        {
+            if (_sessions.TryGetValue(sessionId, out SessionState? session) && at > session.LastActivity)
+                session.LastActivity = at;
+        }
+    }
+
+    /// <summary>Drops sessions with no task left and no activity since <paramref name="cutoff"/> (closed without <c>SessionEnd</c>).</summary>
+    public int RemoveIdleSessions(DateTimeOffset cutoff)
+    {
+        int removed;
+        lock (_lock)
+        {
+            List<string> idle = _sessions.Values.Where(x => x.Tasks.Count == 0 && x.LastActivity < cutoff).Select(x => x.SessionId).ToList();
+            foreach (string id in idle)
+                _sessions.Remove(id);
+            removed = idle.Count;
+        }
+        if (removed > 0)
+            Changed?.Invoke(this, EventArgs.Empty);
+        return removed;
+    }
+
+    public void Clear()
+    {
+        bool changed;
+        lock (_lock)
+        {
+            changed = _sessions.Count > 0;
+            _sessions.Clear();
+        }
+        if (changed)
+            Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Sessions ordered by first appearance, tasks oldest first.</summary>
+    public IReadOnlyList<ClaudeSession> GetSnapshot()
+    {
+        lock (_lock)
+            return _sessions.Values.OrderBy(x => x.CreatedOrder).Select(x => x.ToSnapshot()).ToList();
+    }
+
+    private bool ApplyLocked(HookEvent e)
+    {
+        if (e.Kind == HookEventKind.SessionEnded)
+            return _sessions.Remove(e.SessionId);
+
+        DateTimeOffset now = _time.GetUtcNow();
+        bool changed = false;
+        if (!_sessions.TryGetValue(e.SessionId, out SessionState? session))
+        {
+            session = new SessionState(e.SessionId, _nextOrder++) { LastActivity = now };
+            _sessions.Add(e.SessionId, session);
+            changed = true;
+        }
+        session.LastActivity = now;
+        if (!string.IsNullOrEmpty(e.Cwd) && e.Cwd != session.Cwd)
+        {
+            session.Cwd = e.Cwd;
+            changed = true;
+        }
+        if (!string.IsNullOrEmpty(e.TranscriptPath))
+            session.TranscriptPath = e.TranscriptPath;
+
+        switch (e.Kind)
+        {
+            case HookEventKind.TaskStarted when e.TaskId is not null && e.TaskKind is TaskKind kind:
+                changed |= StartTask(session, e, kind, now);
+                break;
+            case HookEventKind.TaskStopped when e.TaskId is not null:
+                changed |= session.RemoveTask(e.TaskId);
+                break;
+            case HookEventKind.SubagentStarted when e.TaskId is not null:
+                Remember(session.PendingAgents, e.TaskId, now);
+                break;
+            case HookEventKind.SubagentStopped when e.TaskId is not null:
+                session.PendingAgents.Remove(e.TaskId);
+                // PostToolUse of Agent may arrive after a very short agent already stopped: remember it to ignore that.
+                Remember(session.StoppedAgents, e.TaskId, now);
+                changed |= session.RemoveTask(e.TaskId);
+                break;
+            case HookEventKind.Stop when e.BackgroundTasks is not null:
+                changed |= Reconcile(session, e.BackgroundTasks);
+                break;
+        }
+        return changed;
+    }
+
+    private static bool StartTask(SessionState session, HookEvent e, TaskKind kind, DateTimeOffset now)
+    {
+        string id = e.TaskId!;
+        DateTimeOffset startedAt = now;
+        if (kind == TaskKind.Subagent)
+        {
+            if (session.StoppedAgents.ContainsKey(id))
+                return false;
+            if (session.PendingAgents.Remove(id, out DateTimeOffset pendingAt))
+                startedAt = pendingAt;
+        }
+        if (session.Tasks.Any(x => x.Id == id))
+            return false;
+        session.Tasks.Add(new RunningTask
+        {
+            Id = id,
+            Kind = kind,
+            Description = e.Description ?? id,
+            Model = e.Model,
+            StartedAt = startedAt,
+        });
+        return true;
+    }
+
+    /// <summary>
+    /// <c>Stop</c> lists every background task still running: shell tasks missing from it ended without a transcript
+    /// notification we saw. Other kinds are left to their own end signals.
+    /// </summary>
+    private static bool Reconcile(SessionState session, IReadOnlyList<BackgroundTaskInfo> running)
+    {
+        HashSet<string> ids = running.Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
+        return session.Tasks.RemoveAll(x => x.Kind == TaskKind.Shell && !ids.Contains(x.Id)) > 0;
+    }
+
+    private static void Remember(Dictionary<string, DateTimeOffset> set, string id, DateTimeOffset at)
+    {
+        set[id] = at;
+        if (set.Count <= MaxRememberedAgents)
+            return;
+        foreach (string old in set.OrderBy(x => x.Value).Take(set.Count - MaxRememberedAgents).Select(x => x.Key).ToList())
+            set.Remove(old);
+    }
+
+    private sealed class SessionState(string sessionId, long createdOrder)
+    {
+        public string SessionId { get; } = sessionId;
+
+        public long CreatedOrder { get; } = createdOrder;
+
+        public string? Cwd { get; set; }
+
+        public string? TranscriptPath { get; set; }
+
+        public DateTimeOffset LastActivity { get; set; }
+
+        public List<RunningTask> Tasks { get; } = [];
+
+        /// <summary><c>SubagentStart</c> seen, waiting for <c>PostToolUse</c> of <c>Agent</c> (internal agents never get one).</summary>
+        public Dictionary<string, DateTimeOffset> PendingAgents { get; } = new(StringComparer.Ordinal);
+
+        public Dictionary<string, DateTimeOffset> StoppedAgents { get; } = new(StringComparer.Ordinal);
+
+        public bool RemoveTask(string id) => Tasks.RemoveAll(x => x.Id == id) > 0;
+
+        public ClaudeSession ToSnapshot() => new()
+        {
+            SessionId = SessionId,
+            Cwd = Cwd,
+            TranscriptPath = TranscriptPath,
+            LastActivity = LastActivity,
+            Tasks = Tasks.ToList(),
+        };
+    }
+}
