@@ -18,6 +18,11 @@ public sealed class ThemeController
 
     public void Apply(ThemeMode mode)
     {
+        // WPF-UI puts its Mica backdrop and background on Application.MainWindow, which is the first window created: the
+        // task overlay when it opened first. On that layered window it paints a square opaque surface behind the rounded
+        // card and hides the opacity, so point MainWindow at the settings window before applying.
+        if (Application.Current is { } app && !ReferenceEquals(app.MainWindow, _window))
+            app.MainWindow = _window;
         if (mode == ThemeMode.System)
         {
             ApplicationThemeManager.ApplySystemTheme();

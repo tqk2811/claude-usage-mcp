@@ -3,13 +3,11 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:loc="clr-namespace:ClaudeUsageTray.Localization"
         Title="{loc:Tr TaskMonitorTitle}" Width="340" Height="160" MinWidth="220" MinHeight="80"
-        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="CanResize" Topmost="True"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize" Topmost="True"
         ShowInTaskbar="False" ShowActivated="False" FontFamily="Segoe UI" FontSize="12"
         PreviewMouseLeftButtonDown="OnMouseLeftButtonDown">
-    <!-- Edges and corners resize the window (WM_NCHITTEST); the size is fixed, content scrolls and never changes it. -->
-    <WindowChrome.WindowChrome>
-        <WindowChrome CaptionHeight="0" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False" />
-    </WindowChrome.WindowChrome>
+    <!-- Edges and corners resize the window (WM_NCHITTEST hook in code-behind); the size is fixed, content scrolls and never changes it.
+         ResizeMode stays NoResize: the code-behind starts the system sizing loop (SC_SIZE) and shows the sizing cursors itself. -->
     <!-- Plain WPF on purpose: the WPF-UI dictionaries are only merged while the settings window is open. -->
     <Window.Resources>
         <SolidColorBrush x:Key="TmBackground" Color="#F3F3F3" />

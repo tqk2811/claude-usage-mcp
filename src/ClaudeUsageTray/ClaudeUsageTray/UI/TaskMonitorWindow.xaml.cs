@@ -97,6 +97,74 @@ public partial class TaskMonitorWindow : Window
     {
         base.OnSourceInitialized(e);
         ApplyExtendedStyle();
+        // Resize by the edges through WM_NCHITTEST instead of WindowChrome: WindowChrome paints a square frame behind the
+        // rounded card on a transparent window.
+        HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(HitTestHook);
+    }
+
+    private const int WmNcHitTest = 0x84;
+    private const int WmNcLButtonDown = 0xA1;
+    private const int WmSetCursor = 0x20;
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr LoadCursor(IntPtr hInstance, int cursorName);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SetCursor(IntPtr cursor);
+    private const int WmSysCommand = 0x112;
+    private const int ScSize = 0xF000;
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
+    private IntPtr HitTestHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        // Without WS_THICKFRAME (ResizeMode=NoResize keeps the per-pixel transparency) DefWindowProc does not size on a
+        // border press, so start the system sizing loop ourselves: SC_SIZE + direction 1..8 maps HTLEFT..HTBOTTOMRIGHT.
+        if (msg == WmNcLButtonDown && !_clickThrough && (int)wParam is >= 10 and <= 17)
+        {
+            int direction = (int)wParam switch { 10 => 1, 11 => 2, 12 => 3, 13 => 4, 14 => 5, 15 => 6, 16 => 7, _ => 8 };
+            SendMessage(hwnd, WmSysCommand, (IntPtr)(ScSize + direction), IntPtr.Zero);
+            handled = true;
+            return IntPtr.Zero;
+        }
+        // WPF answers WM_SETCURSOR with its own cursor, so show the sizing arrows over the border ourselves.
+        if (msg == WmSetCursor && !_clickThrough && ((int)(long)lParam & 0xFFFF) is int border and >= 10 and <= 17)
+        {
+            int cursor = border switch
+            {
+                10 or 11 => 32644, // IDC_SIZEWE
+                12 or 15 => 32645, // IDC_SIZENS
+                13 or 17 => 32642, // IDC_SIZENWSE
+                _ => 32643,        // IDC_SIZENESW
+            };
+            SetCursor(LoadCursor(IntPtr.Zero, cursor));
+            handled = true;
+            return 1;
+        }
+        if (msg != WmNcHitTest || _clickThrough)
+            return IntPtr.Zero;
+        // lParam: screen coordinates in device pixels, signed 16-bit each.
+        int x = unchecked((short)(long)lParam), y = unchecked((short)((long)lParam >> 16));
+        Point p = PointFromScreen(new Point(x, y));
+        bool left = p.X < ResizeBorder, right = p.X >= ActualWidth - ResizeBorder;
+        bool top = p.Y < ResizeBorder, bottom = p.Y >= ActualHeight - ResizeBorder;
+        int hit = (top, bottom, left, right) switch
+        {
+            (true, _, true, _) => 13,  // HTTOPLEFT
+            (true, _, _, true) => 14,  // HTTOPRIGHT
+            (_, true, true, _) => 16,  // HTBOTTOMLEFT
+            (_, true, _, true) => 17,  // HTBOTTOMRIGHT
+            (true, _, _, _) => 12,     // HTTOP
+            (_, true, _, _) => 15,     // HTBOTTOM
+            (_, _, true, _) => 10,     // HTLEFT
+            (_, _, _, true) => 11,     // HTRIGHT
+            _ => 0,
+        };
+        if (hit == 0)
+            return IntPtr.Zero;
+        handled = true;
+        return hit;
     }
 
     /// <summary>Alt+F4 and the like do nothing; only <see cref="CloseForGood"/> (monitor off or app exit) closes it.</summary>
@@ -125,9 +193,10 @@ public partial class TaskMonitorWindow : Window
         IntPtr handle = new WindowInteropHelper(this).Handle;
         if (handle == IntPtr.Zero)
             return;
-        int style = GetWindowLong(handle, GwlExStyle) | WsExToolWindow;
-        style = _clickThrough ? style | WsExTransparent | WsExLayered : style & ~WsExTransparent;
-        SetWindowLong(handle, GwlExStyle, style);
+        int current = GetWindowLong(handle, GwlExStyle);
+        int style = _clickThrough ? current | WsExTransparent : current & ~WsExTransparent;
+        if (style != current)
+            SetWindowLong(handle, GwlExStyle, style);
     }
 
     /// <summary>Saved size (or the default), at least the minimum and at most the virtual screen; the content never changes it.</summary>
