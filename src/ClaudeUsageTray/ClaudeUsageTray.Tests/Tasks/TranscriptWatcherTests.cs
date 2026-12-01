@@ -60,6 +60,22 @@ public sealed class TranscriptWatcherTests : IDisposable
 
     private IReadOnlyList<string> TaskIds() => _registry.GetSnapshot().Single().Tasks.Select(x => x.Id).ToList();
 
+    [Fact]
+    public void Poll_AfterStop_DoesNothing_UntilStartedAgain()
+    {
+        StartTask("t1");
+        _watcher.Poll();
+        Append(NotificationLine("t1", "completed") + "\n");
+        _watcher.Start(TimeSpan.FromHours(1));
+        _watcher.Stop();
+        _watcher.Poll();
+        Assert.Equal(["t1"], TaskIds());
+
+        _watcher.Start(TimeSpan.FromHours(1));
+        _watcher.Poll();
+        Assert.Empty(_registry.GetSnapshot().Single().Tasks);
+    }
+
     [Theory]
     [InlineData("completed")]
     [InlineData("failed")]

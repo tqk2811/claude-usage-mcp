@@ -41,6 +41,8 @@ public sealed partial class TranscriptWatcher : IDisposable
     private readonly object _pollLock = new();
     private readonly Dictionary<string, FileState> _files = new(StringComparer.Ordinal);
     private ITimer? _timer;
+    /// <summary>Set by <see cref="Stop"/>: a pass already queued on the timer must not touch the cleared state.</summary>
+    private volatile bool _stopped;
 
     public TranscriptWatcher(TaskRegistry registry, TimeProvider time, FileLogger? log, TimeSpan idleTimeout)
     {
@@ -55,11 +57,13 @@ public sealed partial class TranscriptWatcher : IDisposable
     public void Start(TimeSpan interval)
     {
         Stop();
+        _stopped = false;
         _timer = _time.CreateTimer(_ => PollSafe(), null, interval, interval);
     }
 
     public void Stop()
     {
+        _stopped = true;
         _timer?.Dispose();
         _timer = null;
         lock (_pollLock)
@@ -71,7 +75,7 @@ public sealed partial class TranscriptWatcher : IDisposable
     /// <summary>One pass over all transcripts; public for tests. Not re-entrant: a pass still running makes this a no-op.</summary>
     public void Poll()
     {
-        if (!Monitor.TryEnter(_pollLock))
+        if (_stopped || !Monitor.TryEnter(_pollLock))
             return;
         try
         {
@@ -80,6 +84,8 @@ public sealed partial class TranscriptWatcher : IDisposable
                 _files.Remove(gone);
             foreach (ClaudeSession session in sessions)
             {
+                if (_stopped)
+                    return;
                 if (string.IsNullOrEmpty(session.TranscriptPath))
                     continue;
                 try
@@ -206,6 +212,8 @@ public sealed partial class TranscriptWatcher : IDisposable
 
     private void PollSafe()
     {
+        if (_stopped)
+            return;
         try
         {
             Poll();

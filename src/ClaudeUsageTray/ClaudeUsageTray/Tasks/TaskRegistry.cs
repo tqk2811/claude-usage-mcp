@@ -14,6 +14,12 @@ public sealed class TaskRegistry
     /// <summary>Per session, how many stopped/pending agent IDs are remembered before the oldest are forgotten.</summary>
     private const int MaxRememberedAgents = 256;
 
+    /// <summary>
+    /// A session whose transcript and hooks have been quiet this long is dropped even if it still lists tasks: its
+    /// Claude Code process is gone and the end notice of those tasks will never arrive.
+    /// </summary>
+    public static readonly TimeSpan StaleSessionTimeout = TimeSpan.FromHours(4);
+
     private readonly object _lock = new();
     private readonly TimeProvider _time;
     private readonly Dictionary<string, SessionState> _sessions = new(StringComparer.Ordinal);
@@ -56,13 +62,19 @@ public sealed class TaskRegistry
         }
     }
 
-    /// <summary>Drops sessions with no task left and no activity since <paramref name="cutoff"/> (closed without <c>SessionEnd</c>).</summary>
+    /// <summary>
+    /// Drops sessions with no task left and no activity since <paramref name="cutoff"/>, and sessions with tasks but no
+    /// activity for <see cref="StaleSessionTimeout"/> (closed without <c>SessionEnd</c>).
+    /// </summary>
     public int RemoveIdleSessions(DateTimeOffset cutoff)
     {
         int removed;
         lock (_lock)
         {
-            List<string> idle = _sessions.Values.Where(x => x.Tasks.Count == 0 && x.LastActivity < cutoff).Select(x => x.SessionId).ToList();
+            DateTimeOffset staleCutoff = _time.GetUtcNow() - StaleSessionTimeout;
+            List<string> idle = _sessions.Values
+                .Where(x => x.LastActivity < (x.Tasks.Count == 0 ? cutoff : DateTimeOffset.MinValue) || x.LastActivity < staleCutoff)
+                .Select(x => x.SessionId).ToList();
             foreach (string id in idle)
                 _sessions.Remove(id);
             removed = idle.Count;

@@ -138,6 +138,18 @@ public class TaskRegistryTests
     }
 
     [Fact]
+    public void RemoveIdleSessions_DropsSessionWithTasksOnceQuietForTheStaleTimeout()
+    {
+        _registry.Apply(Started("stale", "sh1"));
+        _registry.Apply(Started("quiet", "sh2"));
+        _time.Advance(TaskRegistry.StaleSessionTimeout - TimeSpan.FromMinutes(1));
+        _registry.Touch("quiet", _time.GetUtcNow());
+        _time.Advance(TimeSpan.FromMinutes(2));
+        Assert.Equal(1, _registry.RemoveIdleSessions(_time.GetUtcNow() - TimeSpan.FromMinutes(30)));
+        Assert.Equal(["quiet"], _registry.GetSnapshot().Select(x => x.SessionId));
+    }
+
+    [Fact]
     public void Apply_IsThreadSafe()
     {
         Thread[] threads = Enumerable.Range(0, 8).Select(t => new Thread(() =>
