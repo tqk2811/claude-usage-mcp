@@ -3,57 +3,26 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:loc="clr-namespace:ClaudeUsageTray.Localization"
         Title="{loc:Tr TaskMonitorTitle}" Width="340" SizeToContent="Height"
-        WindowStyle="None" ResizeMode="NoResize" Topmost="True" ShowInTaskbar="False" ShowActivated="False"
-        Background="{DynamicResource TmBackground}" BorderBrush="{DynamicResource TmBorder}" BorderThickness="1"
-        FontFamily="Segoe UI" FontSize="12">
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize" Topmost="True"
+        ShowInTaskbar="False" ShowActivated="False" FontFamily="Segoe UI" FontSize="12"
+        MouseLeftButtonDown="OnMouseLeftButtonDown">
     <!-- Plain WPF on purpose: the WPF-UI dictionaries are only merged while the settings window is open. -->
     <Window.Resources>
         <SolidColorBrush x:Key="TmBackground" Color="#F3F3F3" />
         <SolidColorBrush x:Key="TmBorder" Color="#D0D0D0" />
         <SolidColorBrush x:Key="TmForeground" Color="#1B1B1B" />
         <SolidColorBrush x:Key="TmSecondary" Color="#5F5F5F" />
-        <SolidColorBrush x:Key="TmHover" Color="#E0E0E0" />
-        <Style x:Key="CloseButtonStyle" TargetType="Button">
-            <Setter Property="Foreground" Value="{DynamicResource TmSecondary}" />
-            <Setter Property="Cursor" Value="Arrow" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bg" Background="Transparent" Width="28" Height="24" CornerRadius="4">
-                            <TextBlock Text="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="10" Foreground="{TemplateBinding Foreground}"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource TmHover}" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
     </Window.Resources>
 
-    <Grid Margin="0,0,0,8">
+    <!-- Overlay: rounded, semi-transparent card; the whole window is dragged by any point (OnMouseLeftButtonDown). -->
+    <Border Background="{DynamicResource TmBackground}" BorderBrush="{DynamicResource TmBorder}" BorderThickness="1" CornerRadius="8">
+    <Grid Margin="0,8,0,8">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- Header: drag handle -->
-        <Grid Grid.Row="0" Background="Transparent" MouseLeftButtonDown="OnHeaderMouseDown" Margin="10,6,4,4">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <TextBlock Text="{loc:Tr TaskMonitorTitle}" FontWeight="SemiBold" Foreground="{DynamicResource TmForeground}"
-                       VerticalAlignment="Center" />
-            <Button Grid.Column="1" Style="{StaticResource CloseButtonStyle}" Click="OnCloseClick"
-                    ToolTip="{loc:Tr TaskMonitorTurnOff}" AutomationProperties.Name="{loc:Tr TaskMonitorTurnOff}" />
-        </Grid>
-
-        <Grid Grid.Row="1" Margin="10,0,10,0">
+        <Grid Grid.Row="0" Margin="10,0,10,0">
             <TextBlock Text="{loc:Tr TaskMonitorEmpty}" Foreground="{DynamicResource TmSecondary}" TextWrapping="Wrap">
                 <TextBlock.Style>
                     <Style TargetType="TextBlock">
@@ -115,7 +84,7 @@
             </ScrollViewer>
         </Grid>
 
-        <TextBlock Grid.Row="2" Margin="10,6,10,0" Text="{Binding ErrorText}" TextWrapping="Wrap" Foreground="#C42B1C">
+        <TextBlock Grid.Row="1" Margin="10,6,10,0" Text="{Binding ErrorText}" TextWrapping="Wrap" Foreground="#C42B1C">
             <TextBlock.Style>
                 <Style TargetType="TextBlock">
                     <Setter Property="Visibility" Value="Collapsed" />
@@ -128,4 +97,5 @@
             </TextBlock.Style>
         </TextBlock>
     </Grid>
+    </Border>
 </Window>

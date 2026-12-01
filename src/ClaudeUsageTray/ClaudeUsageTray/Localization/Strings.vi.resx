@@ -74,14 +74,16 @@ Dùng cài đặt mặc định.</value></data>
   <data name="TrayTaskMonitor" xml:space="preserve"><value>Theo dõi task</value></data>
   <data name="TaskMonitorTitle" xml:space="preserve"><value>Task Claude Code</value></data>
   <data name="TaskMonitorEmpty" xml:space="preserve"><value>Không có task nào đang chạy nền</value></data>
-  <data name="TaskMonitorTurnOff" xml:space="preserve"><value>Tắt theo dõi task</value></data>
   <data name="TaskMonitorUnknownFolder" xml:space="preserve"><value>(không rõ thư mục)</value></data>
   <data name="TaskKindShell" xml:space="preserve"><value>Shell</value></data>
   <data name="TaskKindSubagent" xml:space="preserve"><value>Agent</value></data>
   <data name="TaskKindWorkflow" xml:space="preserve"><value>Workflow</value></data>
   <data name="TaskKindMonitor" xml:space="preserve"><value>Monitor</value></data>
+  <data name="TaskMonitorOpacity" xml:space="preserve"><value>Độ mờ của bảng theo dõi task</value></data>
+  <data name="TaskMonitorClickThrough" xml:space="preserve"><value>Bấm xuyên qua bảng theo dõi task</value></data>
+  <data name="TaskMonitorClickThroughNote" xml:space="preserve"><value>Chuột bấm xuyên xuống cửa sổ bên dưới. Khi bật thì không kéo được bảng.</value></data>
   <data name="TaskMonitorHeader" xml:space="preserve"><value>Theo dõi task</value></data>
-  <data name="TaskMonitorDescription" xml:space="preserve"><value>Cửa sổ nhỏ luôn nằm trên cùng, liệt kê lệnh shell chạy nền, subagent và workflow của các phiên Claude Code đang mở. Bật thì thêm hook http vào ~/.claude/settings.json; tắt thì gỡ ra.</value></data>
+  <data name="TaskMonitorDescription" xml:space="preserve"><value>Lớp phủ nhỏ luôn nằm trên cùng (không có thanh tiêu đề, kéo thả từ bất kỳ đâu), liệt kê lệnh shell chạy nền, subagent và workflow của các phiên Claude Code đang mở. Bật thì thêm hook http vào ~/.claude/settings.json; tắt thì gỡ ra.</value></data>
   <data name="TaskMonitorHooksFailed" xml:space="preserve"><value>Không cài được hook Claude Code: {0}</value></data>
   <data name="TaskMonitorSettingsFailed" xml:space="preserve"><value>Không cập nhật được cài đặt Claude Code {0}:
 {1}</value></data>

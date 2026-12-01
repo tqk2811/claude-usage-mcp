@@ -78,8 +78,10 @@ The server exists only while the tray runs, so turn on Start with Windows. Regis
 section: copy the command, Register/Unregister) or by hand:
 `claude mcp add --scope user --transport http claude-usage http://127.0.0.1:52417/mcp`
 
-Task monitor (off by default; tray menu **Task monitor** or the switch in Settings): a small always-on-top window
-(no taskbar entry, drag it by its title, position remembered, follows the theme) listing what runs in the background
+Task monitor (off by default; tray menu **Task monitor** or the switch in Settings): a small always-on-top overlay
+(no title bar, close button, taskbar entry or Alt+Tab entry; drag it from anywhere, position remembered; follows the
+theme; semi-transparent with an opacity slider in Settings, optionally click-through so mouse clicks reach the window
+under it; it only goes away when you turn the monitor off) listing what runs in the background
 of the open Claude Code sessions: shell commands started with `run_in_background`, background subagents (description,
 model), workflows and monitors, each with its running time. Finished tasks disappear right away; a closed session
 disappears with its tasks.

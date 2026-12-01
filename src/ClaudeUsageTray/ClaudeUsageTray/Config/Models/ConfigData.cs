@@ -13,6 +13,9 @@ public sealed record ConfigData
     public const int MinMcpPort = 1024;
     public const int MaxMcpPort = 65535;
     public const int DefaultMcpPort = 52417;
+    public const double MinTaskMonitorOpacity = 0.3;
+    public const double MaxTaskMonitorOpacity = 1.0;
+    public const double DefaultTaskMonitorOpacity = 0.85;
 
     public ThemeMode Theme { get; set; } = ThemeMode.System;
 
@@ -44,4 +47,10 @@ public sealed record ConfigData
     public double? TaskMonitorLeft { get; set; }
 
     public double? TaskMonitorTop { get; set; }
+
+    /// <summary>Opacity of the whole task monitor overlay, kept within [<see cref="MinTaskMonitorOpacity"/>, <see cref="MaxTaskMonitorOpacity"/>].</summary>
+    public double TaskMonitorOpacity { get; set; } = DefaultTaskMonitorOpacity;
+
+    /// <summary>Mouse clicks pass through the overlay to the window below (so it can no longer be dragged).</summary>
+    public bool TaskMonitorClickThrough { get; set; }
 }

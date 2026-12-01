@@ -74,14 +74,16 @@ Starting with default settings.</value></data>
   <data name="TrayTaskMonitor" xml:space="preserve"><value>Task monitor</value></data>
   <data name="TaskMonitorTitle" xml:space="preserve"><value>Claude Code tasks</value></data>
   <data name="TaskMonitorEmpty" xml:space="preserve"><value>No background task running</value></data>
-  <data name="TaskMonitorTurnOff" xml:space="preserve"><value>Turn off the task monitor</value></data>
   <data name="TaskMonitorUnknownFolder" xml:space="preserve"><value>(unknown folder)</value></data>
   <data name="TaskKindShell" xml:space="preserve"><value>Shell</value></data>
   <data name="TaskKindSubagent" xml:space="preserve"><value>Agent</value></data>
   <data name="TaskKindWorkflow" xml:space="preserve"><value>Workflow</value></data>
   <data name="TaskKindMonitor" xml:space="preserve"><value>Monitor</value></data>
+  <data name="TaskMonitorOpacity" xml:space="preserve"><value>Task monitor opacity</value></data>
+  <data name="TaskMonitorClickThrough" xml:space="preserve"><value>Click through the task monitor</value></data>
+  <data name="TaskMonitorClickThroughNote" xml:space="preserve"><value>Mouse clicks go to the window underneath. While on, the overlay cannot be dragged.</value></data>
   <data name="TaskMonitorHeader" xml:space="preserve"><value>Task monitor</value></data>
-  <data name="TaskMonitorDescription" xml:space="preserve"><value>Small always-on-top window with the background shells, subagents and workflows of open Claude Code sessions. Turning it on adds http hooks to ~/.claude/settings.json; turning it off removes them.</value></data>
+  <data name="TaskMonitorDescription" xml:space="preserve"><value>Small always-on-top overlay (no title bar, drag it from anywhere) with the background shells, subagents and workflows of open Claude Code sessions. Turning it on adds http hooks to ~/.claude/settings.json; turning it off removes them.</value></data>
   <data name="TaskMonitorHooksFailed" xml:space="preserve"><value>Could not install the Claude Code hooks: {0}</value></data>
   <data name="TaskMonitorSettingsFailed" xml:space="preserve"><value>Could not update the Claude Code settings {0}:
 {1}</value></data>

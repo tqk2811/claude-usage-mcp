@@ -65,6 +65,7 @@ public partial class SettingsWindow : FluentWindow
         CommandBox.Text = _registrar.RegisterCommand;
         McpPortBox.Value = config.Current.McpPort;
         TaskMonitorToggle.IsChecked = config.Current.TaskMonitorEnabled;
+        ShowOverlaySettings(config.Current);
         _loading = false;
 
         _controller.Updated += OnUsageUpdated;
@@ -106,7 +107,22 @@ public partial class SettingsWindow : FluentWindow
     private void OnUsageUpdated(object? sender, EventArgs e) => UpdateStatus();
 
     /// <summary>The task monitor can also be switched from the tray menu or the monitor window, or turned back off when installing its hooks failed.</summary>
-    private void OnConfigChanged(object? sender, EventArgs e) => TaskMonitorToggle.IsChecked = _config.Current.TaskMonitorEnabled;
+    private void OnConfigChanged(object? sender, EventArgs e)
+    {
+        TaskMonitorToggle.IsChecked = _config.Current.TaskMonitorEnabled;
+        ShowOverlaySettings(_config.Current);
+    }
+
+    /// <summary>Shows the overlay options without writing them back (the controls raise their events while being set).</summary>
+    private void ShowOverlaySettings(Config.Models.ConfigData data)
+    {
+        bool wasLoading = _loading;
+        _loading = true;
+        OpacitySlider.Value = data.TaskMonitorOpacity;
+        OpacityText.Text = data.TaskMonitorOpacity.ToString("P0");
+        ClickThroughBox.IsChecked = data.TaskMonitorClickThrough;
+        _loading = wasLoading;
+    }
 
     private void OnCultureChanged(object? sender, EventArgs e)
     {
@@ -235,6 +251,19 @@ public partial class SettingsWindow : FluentWindow
 
     private void OnTaskMonitorClick(object sender, RoutedEventArgs e)
         => TrySave(c => c with { TaskMonitorEnabled = TaskMonitorToggle.IsChecked == true });
+
+    /// <summary>Live: the overlay follows the slider while it is dragged.</summary>
+    private void OnOpacityChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loading)
+            return;
+        double value = Math.Round(e.NewValue, 2);
+        OpacityText.Text = value.ToString("P0");
+        TrySave(c => c with { TaskMonitorOpacity = value });
+    }
+
+    private void OnClickThroughClick(object sender, RoutedEventArgs e)
+        => TrySave(c => c with { TaskMonitorClickThrough = ClickThroughBox.IsChecked == true });
 
     private void OnBoldClick(object sender, RoutedEventArgs e) => TrySave(c => c with { FontBold = BoldToggle.IsChecked == true });
 

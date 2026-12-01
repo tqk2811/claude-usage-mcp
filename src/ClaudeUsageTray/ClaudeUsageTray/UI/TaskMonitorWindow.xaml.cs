@@ -1,45 +1,56 @@
 using System.ComponentModel;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using ClaudeUsageTray.Config.Enums;
+using ClaudeUsageTray.Config.Models;
 using ClaudeUsageTray.UI.ViewModels;
 using Microsoft.Win32;
 
 namespace ClaudeUsageTray.UI;
 
 /// <summary>
-/// Small always-on-top window listing the background tasks of open Claude Code sessions. Not in the taskbar, never
-/// takes focus when shown, dragged by its header. The running times tick once a second only while it is visible.
-/// Closing (button, Alt+F4) does not close it: it asks the owner to turn the monitor off through
-/// <see cref="TurnOffRequested"/>; the owner then calls <see cref="CloseForGood"/>.
+/// Overlay listing the background tasks of open Claude Code sessions: no title bar and no close button, always on
+/// top, not in the taskbar or Alt+Tab, never takes focus when shown, semi-transparent (<see cref="ApplyOverlay"/>),
+/// dragged from any point, optionally click-through. It cannot be closed by the user (Alt+F4 is ignored); the owner
+/// ends it with <see cref="CloseForGood"/>. The running times tick once a second only while it is visible.
 /// </summary>
 public partial class TaskMonitorWindow : Window
 {
     private const double EdgeMargin = 12;
+    /// <summary>Part of the window that must stay inside the screens when a saved position is restored.</summary>
+    private const double MinVisible = 60;
+
+    private const int GwlExStyle = -20;
+    private const int WsExTransparent = 0x20;
+    private const int WsExToolWindow = 0x80;
+    private const int WsExLayered = 0x80000;
 
     private readonly TaskMonitorViewModel _viewModel;
     private readonly DispatcherTimer _ticker;
     private ThemeMode _theme;
+    private bool _clickThrough;
     private bool _closingForGood;
 
-    public TaskMonitorWindow(TaskMonitorViewModel viewModel, ThemeMode theme, double? left, double? top)
+    public TaskMonitorWindow(TaskMonitorViewModel viewModel, ThemeMode theme, double? left, double? top, double opacity, bool clickThrough)
     {
         _viewModel = viewModel;
         InitializeComponent();
         DataContext = viewModel;
         ApplyTheme(theme);
+        ApplyOverlay(opacity, clickThrough);
         PlaceAt(left, top);
 
         _ticker = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => _viewModel.Tick(), Dispatcher);
         _ticker.Stop();
         IsVisibleChanged += OnIsVisibleChanged;
+        Loaded += OnLoaded;
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+        SystemEvents.SessionEnding += OnSessionEnding;
     }
-
-    /// <summary>The user closed the window: the owner should turn the monitor off.</summary>
-    public event EventHandler? TurnOffRequested;
 
     /// <summary>The user dropped the window somewhere else (DIP coordinates in <see cref="Window.Left"/>/<see cref="Window.Top"/>).</summary>
     public event EventHandler? Moved;
@@ -53,7 +64,14 @@ public partial class TaskMonitorWindow : Window
         SetBrush("TmBorder", dark ? "#3A3A3A" : "#D0D0D0");
         SetBrush("TmForeground", dark ? "#FFFFFF" : "#1B1B1B");
         SetBrush("TmSecondary", dark ? "#C5C5C5" : "#5F5F5F");
-        SetBrush("TmHover", dark ? "#3A3A3A" : "#E0E0E0");
+    }
+
+    /// <summary>Sets the opacity of the whole window and whether mouse clicks pass through it.</summary>
+    public void ApplyOverlay(double opacity, bool clickThrough)
+    {
+        Opacity = Math.Clamp(opacity, ConfigData.MinTaskMonitorOpacity, ConfigData.MaxTaskMonitorOpacity);
+        _clickThrough = clickThrough;
+        ApplyExtendedStyle();
     }
 
     public void CloseForGood()
@@ -62,22 +80,39 @@ public partial class TaskMonitorWindow : Window
         Close();
     }
 
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        ApplyExtendedStyle();
+    }
+
+    /// <summary>Alt+F4 and the like do nothing; only <see cref="CloseForGood"/> (monitor off or app exit) closes it.</summary>
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
-        if (_closingForGood)
-            return;
-        e.Cancel = true;
-        // Deferred: the owner closes this window in response, which is not allowed from inside Closing.
-        Dispatcher.BeginInvoke(() => TurnOffRequested?.Invoke(this, EventArgs.Empty));
+        if (!_closingForGood)
+            e.Cancel = true;
     }
 
     protected override void OnClosed(EventArgs e)
     {
         _ticker.Stop();
         IsVisibleChanged -= OnIsVisibleChanged;
+        Loaded -= OnLoaded;
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+        SystemEvents.SessionEnding -= OnSessionEnding;
         base.OnClosed(e);
+    }
+
+    /// <summary>Hides the window from Alt+Tab (tool window) and makes it click-through when asked; needs the window handle.</summary>
+    private void ApplyExtendedStyle()
+    {
+        IntPtr handle = new WindowInteropHelper(this).Handle;
+        if (handle == IntPtr.Zero)
+            return;
+        int style = GetWindowLong(handle, GwlExStyle) | WsExToolWindow;
+        style = _clickThrough ? style | WsExTransparent | WsExLayered : style & ~WsExTransparent;
+        SetWindowLong(handle, GwlExStyle, style);
     }
 
     /// <summary>Saved position when it still lies on a screen, otherwise the top-right corner of the work area.</summary>
@@ -89,11 +124,22 @@ public partial class TaskMonitorWindow : Window
         {
             Left = x;
             Top = y;
+            KeepOnScreen();
             return;
         }
         Rect work = SystemParameters.WorkArea;
         Left = work.Right - Width - EdgeMargin;
         Top = work.Top + EdgeMargin;
+    }
+
+    /// <summary>Pulls the window back so that at least <see cref="MinVisible"/> of it is inside the screens (the height is only known after layout).</summary>
+    private void KeepOnScreen()
+    {
+        double right = SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth;
+        double bottom = SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight;
+        double height = ActualHeight > 0 ? ActualHeight : MinVisible;
+        Left = Math.Clamp(Left, SystemParameters.VirtualScreenLeft - Width + MinVisible, right - MinVisible);
+        Top = Math.Clamp(Top, SystemParameters.VirtualScreenTop, Math.Max(SystemParameters.VirtualScreenTop, bottom - Math.Min(height, MinVisible)));
     }
 
     private void SetBrush(string key, string color)
@@ -102,6 +148,8 @@ public partial class TaskMonitorWindow : Window
         brush.Freeze();
         Resources[key] = brush;
     }
+
+    private void OnLoaded(object sender, RoutedEventArgs e) => KeepOnScreen();
 
     private void OnIsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
@@ -123,15 +171,25 @@ public partial class TaskMonitorWindow : Window
             Dispatcher.BeginInvoke(() => ApplyTheme(_theme));
     }
 
-    private void OnHeaderMouseDown(object sender, MouseButtonEventArgs e)
+    /// <summary>Do not block a Windows sign-out or shutdown by refusing to close.</summary>
+    private void OnSessionEnding(object sender, SessionEndingEventArgs e) => _closingForGood = true;
+
+    private void OnMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.ButtonState != MouseButtonState.Pressed)
+        if (e.ButtonState != MouseButtonState.Pressed || _clickThrough)
             return;
         double left = Left, top = Top;
         DragMove();
         if (left != Left || top != Top)
+        {
+            KeepOnScreen();
             Moved?.Invoke(this, EventArgs.Empty);
+        }
     }
 
-    private void OnCloseClick(object sender, RoutedEventArgs e) => TurnOffRequested?.Invoke(this, EventArgs.Empty);
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
 }

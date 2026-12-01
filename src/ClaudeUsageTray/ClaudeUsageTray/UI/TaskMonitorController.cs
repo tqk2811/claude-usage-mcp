@@ -152,6 +152,7 @@ public sealed class TaskMonitorController : IDisposable
             else
             {
                 _window?.ApplyTheme(config.Theme);
+                _window?.ApplyOverlay(config.TaskMonitorOpacity, config.TaskMonitorClickThrough);
             }
             ShowHookError();
             return;
@@ -185,8 +186,8 @@ public sealed class TaskMonitorController : IDisposable
     private void ShowWindow(ConfigData config)
     {
         _viewModel = new TaskMonitorViewModel(_registry, _time);
-        _window = new TaskMonitorWindow(_viewModel, config.Theme, config.TaskMonitorLeft, config.TaskMonitorTop);
-        _window.TurnOffRequested += OnTurnOffRequested;
+        _window = new TaskMonitorWindow(_viewModel, config.Theme, config.TaskMonitorLeft, config.TaskMonitorTop,
+            config.TaskMonitorOpacity, config.TaskMonitorClickThrough);
         _window.Moved += OnWindowMoved;
         _window.Show();
     }
@@ -195,14 +196,11 @@ public sealed class TaskMonitorController : IDisposable
     {
         if (_window is null)
             return;
-        _window.TurnOffRequested -= OnTurnOffRequested;
         _window.Moved -= OnWindowMoved;
         _window.CloseForGood();
         _window = null;
         _viewModel = null;
     }
-
-    private void OnTurnOffRequested(object? sender, EventArgs e) => SetEnabled(false);
 
     private void OnWindowMoved(object? sender, EventArgs e)
     {
