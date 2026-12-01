@@ -1,6 +1,6 @@
 # Kế hoạch: cửa sổ theo dõi task Claude Code
 
-Trạng thái: **đã code, chờ chạy thử end-to-end** (nhánh `feat/task-monitor`). Ngày khảo sát: 2026-12-02. Spike bước 1
+Trạng thái: **đã xong, đã chạy thử end-to-end** (nhánh `feat/task-monitor`). Ngày khảo sát: 2026-12-02. Spike bước 1
 xong, kết quả ở mục "Kết quả spike".
 
 ## Mục tiêu
@@ -143,7 +143,7 @@ nền bị `TaskStop`, một subagent nền.
 | `Stop.background_tasks` | Mảng `{id, type: "shell", status: "running", description, command}`; rỗng khi hết task |
 | `<task-notification>` trong transcript | Dòng `{"type":"queue-operation","operation":"enqueue","content":"<task-notification>…<task-id>…<status>completed</status>…"}` ghi ngay khi task xong; cùng nội dung lặp lại ở dòng `type: "user"` sau đó |
 | Header request | `Content-Type: application/json`, `User-Agent: axios/…`, không có `Origin` |
-| Nạp nóng `settings.json` | Chưa kiểm (spike dùng `--settings`); kiểm ở bước chạy thử end-to-end |
+| Nạp nóng `settings.json` | Có: phiên mở từ trước khi tray cài hook vẫn gửi sự kiện ngay sau khi cài (kiểm khi chạy thử end-to-end) |
 
 ## Các bước thực hiện
 
@@ -161,3 +161,9 @@ nền bị `TaskStop`, một subagent nền.
 5. `ClaudeHookInstaller` (test trên file tạm, không đụng `settings.json` thật).
 6. Cửa sổ, menu tray, Settings, i18n.
 7. README; build, chạy thử end-to-end; review rồi commit trên nhánh `feat/task-monitor`.
+
+## Ghi chú sau khi chạy thử
+
+- WPF-UI gắn backdrop Mica lên `Application.MainWindow`; overlay mở trước Settings thì bị coi là MainWindow và mất trong suốt.
+  `ThemeController` đặt MainWindow là cửa sổ Settings trước khi áp theme.
+- `WindowChrome` và `ResizeMode=CanResize` không dùng cho overlay; đổi kích thước qua `WM_NCHITTEST`, `SC_SIZE`, `WM_SETCURSOR`.
