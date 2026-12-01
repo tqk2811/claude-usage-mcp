@@ -53,7 +53,7 @@ dotnet build src/ClaudeUsageTray/ClaudeUsageTray.slnx -c Release
 - Each icon is drawn at runtime with plain GDI: the number (0-100) in a color picked by thresholds
   (default green below 50, amber below 80, red above), `!` on error, `?` before the first value.
   Hover for the full text (percent, reset time, time left). Double-click opens settings; right-click: Refresh now,
-  Settings, Exit.
+  Settings, Task monitor, Exit.
 - Settings (applied live, saved to `%APPDATA%\ClaudeUsageTray\config.json`): show/hide each icon, thresholds and
   colors per icon, background color (default transparent), font family and bold, icon order, refresh interval
   (default 60 s, minimum 30 s), start with Windows (`HKCU\...\Run` with `--tray`), language (English/Vietnamese),
@@ -77,6 +77,26 @@ tray's cache. Only loopback is bound (no admin rights needed) and requests with 
 The server exists only while the tray runs, so turn on Start with Windows. Register it from the settings window (MCP
 section: copy the command, Register/Unregister) or by hand:
 `claude mcp add --scope user --transport http claude-usage http://127.0.0.1:52417/mcp`
+
+Task monitor (off by default; tray menu **Task monitor** or the switch in Settings): a small always-on-top window
+(no taskbar entry, drag it by its title, position remembered, follows the theme) listing what runs in the background
+of the open Claude Code sessions: shell commands started with `run_in_background`, background subagents (description,
+model), workflows and monitors, each with its running time. Finished tasks disappear right away; a closed session
+disappears with its tasks.
+
+- **Turning it on edits your Claude Code user settings** (`~/.claude/settings.json`, or
+  `%CLAUDE_CONFIG_DIR%\settings.json`): it adds `http` hooks for `SessionEnd`, `SubagentStart`, `SubagentStop`, `Stop`
+  and `PostToolUse` (matcher `Bash|PowerShell|Agent|Workflow|Monitor|TaskStop`) that POST to
+  `http://127.0.0.1:<port>/hooks` on the tray's MCP port. Everything else in the file is kept; the file is written
+  through a temp file and left untouched when it is not valid JSON. Turning it off removes exactly those entries;
+  changing the MCP port re-points them. Exiting the tray leaves them in place: a hook whose URL does not answer is a
+  non-blocking error for Claude Code.
+- Hook data stays on the machine (loopback only). Claude Code reports no hook when a background shell ends, so the
+  tray also reads the new lines of each session's transcript for `<task-notification>` entries; the task list sent
+  with every `Stop` corrects anything missed. A session closed without `SessionEnd` (terminal killed) is dropped
+  after 30 minutes without transcript activity once it has no task left.
+- Only sessions active after the monitor was turned on are seen; this relies on undocumented Claude Code details
+  (transcript format, `tool_response` fields) that may change between versions.
 
 Unlike the Node server, the C# app does **not** use the shared cache/lock files: each process keeps its own
 in-memory cache (30 s, one request in flight; on a failed refresh the last value is returned marked stale).
