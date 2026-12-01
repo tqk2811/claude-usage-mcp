@@ -255,7 +255,8 @@ public partial class SettingsWindow : FluentWindow
     /// <summary>Live: the overlay follows the slider while it is dragged.</summary>
     private void OnOpacityChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (_loading)
+        // XAML sets Minimum/Value inside InitializeComponent, which raises ValueChanged before OpacityText exists.
+        if (_loading || !IsInitialized)
             return;
         double value = Math.Round(e.NewValue, 2);
         OpacityText.Text = value.ToString("P0");

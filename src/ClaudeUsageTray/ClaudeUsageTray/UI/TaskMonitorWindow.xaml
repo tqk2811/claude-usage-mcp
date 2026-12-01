@@ -5,7 +5,7 @@
         Title="{loc:Tr TaskMonitorTitle}" Width="340" SizeToContent="Height"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize" Topmost="True"
         ShowInTaskbar="False" ShowActivated="False" FontFamily="Segoe UI" FontSize="12"
-        MouseLeftButtonDown="OnMouseLeftButtonDown">
+        PreviewMouseLeftButtonDown="OnMouseLeftButtonDown">
     <!-- Plain WPF on purpose: the WPF-UI dictionaries are only merged while the settings window is open. -->
     <Window.Resources>
         <SolidColorBrush x:Key="TmBackground" Color="#F3F3F3" />
@@ -14,7 +14,7 @@
         <SolidColorBrush x:Key="TmSecondary" Color="#5F5F5F" />
     </Window.Resources>
 
-    <!-- Overlay: rounded, semi-transparent card; the whole window is dragged by any point (OnMouseLeftButtonDown). -->
+    <!-- Overlay: rounded, semi-transparent card; the whole window is dragged by any point. Preview event because the ScrollViewer marks MouseLeftButtonDown handled. -->
     <Border Background="{DynamicResource TmBackground}" BorderBrush="{DynamicResource TmBorder}" BorderThickness="1" CornerRadius="8">
     <Grid Margin="0,8,0,8">
         <Grid.RowDefinitions>
