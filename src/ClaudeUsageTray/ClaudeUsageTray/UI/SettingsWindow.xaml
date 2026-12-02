@@ -20,6 +20,49 @@
             <StackPanel Margin="40,8,40,32" MaxWidth="1000">
                 <TextBlock Text="{loc:Tr PageTitle}" FontSize="28" FontWeight="SemiBold" Margin="0,0,0,20" />
 
+                <!-- Task monitor: first, it is the most used -->
+                <ui:CardControl Margin="0,0,0,4">
+                    <ui:CardControl.Icon>
+                        <ui:SymbolIcon Symbol="TaskListLtr24" />
+                    </ui:CardControl.Icon>
+                    <ui:CardControl.Header>
+                        <StackPanel>
+                            <TextBlock Text="{loc:Tr TaskMonitorHeader}" FontSize="14" />
+                            <TextBlock Text="{loc:Tr TaskMonitorDescription}" FontSize="12" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                    </ui:CardControl.Header>
+                    <ui:ToggleSwitch x:Name="TaskMonitorToggle" Click="OnTaskMonitorClick" />
+                </ui:CardControl>
+
+                <ui:CardControl Margin="0,0,0,4">
+                    <ui:CardControl.Icon>
+                        <ui:SymbolIcon Symbol="Eye24" />
+                    </ui:CardControl.Icon>
+                    <ui:CardControl.Header>
+                        <TextBlock Text="{loc:Tr TaskMonitorOpacity}" FontSize="14" />
+                    </ui:CardControl.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <Slider x:Name="OpacitySlider" Width="160" VerticalAlignment="Center" Minimum="0.3" Maximum="1" SmallChange="0.05"
+                                LargeChange="0.1" TickFrequency="0.05" IsSnapToTickEnabled="True" ValueChanged="OnOpacityChanged" />
+                        <TextBlock x:Name="OpacityText" Width="44" Margin="8,0,0,0" VerticalAlignment="Center" TextAlignment="Right" />
+                    </StackPanel>
+                </ui:CardControl>
+
+                <ui:CardControl Margin="0,0,0,4">
+                    <ui:CardControl.Icon>
+                        <ui:SymbolIcon Symbol="CursorHover24" />
+                    </ui:CardControl.Icon>
+                    <ui:CardControl.Header>
+                        <StackPanel>
+                            <TextBlock Text="{loc:Tr TaskMonitorClickThrough}" FontSize="14" />
+                            <TextBlock Text="{loc:Tr TaskMonitorClickThroughNote}" FontSize="12" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                    </ui:CardControl.Header>
+                    <CheckBox x:Name="ClickThroughBox" Click="OnClickThroughClick" />
+                </ui:CardControl>
+
                 <!-- Current usage -->
                 <ui:CardControl Margin="0,0,0,4">
                     <ui:CardControl.Icon>
@@ -126,48 +169,6 @@
                         <ComboBoxItem Tag="Light" Content="{loc:Tr ThemeLight}" />
                         <ComboBoxItem Tag="Dark" Content="{loc:Tr ThemeDark}" />
                     </ComboBox>
-                </ui:CardControl>
-
-                <ui:CardControl Margin="0,0,0,4">
-                    <ui:CardControl.Icon>
-                        <ui:SymbolIcon Symbol="TaskListLtr24" />
-                    </ui:CardControl.Icon>
-                    <ui:CardControl.Header>
-                        <StackPanel>
-                            <TextBlock Text="{loc:Tr TaskMonitorHeader}" FontSize="14" />
-                            <TextBlock Text="{loc:Tr TaskMonitorDescription}" FontSize="12" TextWrapping="Wrap"
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                        </StackPanel>
-                    </ui:CardControl.Header>
-                    <ui:ToggleSwitch x:Name="TaskMonitorToggle" Click="OnTaskMonitorClick" />
-                </ui:CardControl>
-
-                <ui:CardControl Margin="0,0,0,4">
-                    <ui:CardControl.Icon>
-                        <ui:SymbolIcon Symbol="Eye24" />
-                    </ui:CardControl.Icon>
-                    <ui:CardControl.Header>
-                        <TextBlock Text="{loc:Tr TaskMonitorOpacity}" FontSize="14" />
-                    </ui:CardControl.Header>
-                    <StackPanel Orientation="Horizontal">
-                        <Slider x:Name="OpacitySlider" Width="160" VerticalAlignment="Center" Minimum="0.3" Maximum="1" SmallChange="0.05"
-                                LargeChange="0.1" TickFrequency="0.05" IsSnapToTickEnabled="True" ValueChanged="OnOpacityChanged" />
-                        <TextBlock x:Name="OpacityText" Width="44" Margin="8,0,0,0" VerticalAlignment="Center" TextAlignment="Right" />
-                    </StackPanel>
-                </ui:CardControl>
-
-                <ui:CardControl Margin="0,0,0,4">
-                    <ui:CardControl.Icon>
-                        <ui:SymbolIcon Symbol="CursorHover24" />
-                    </ui:CardControl.Icon>
-                    <ui:CardControl.Header>
-                        <StackPanel>
-                            <TextBlock Text="{loc:Tr TaskMonitorClickThrough}" FontSize="14" />
-                            <TextBlock Text="{loc:Tr TaskMonitorClickThroughNote}" FontSize="12" TextWrapping="Wrap"
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                        </StackPanel>
-                    </ui:CardControl.Header>
-                    <CheckBox x:Name="ClickThroughBox" Click="OnClickThroughClick" />
                 </ui:CardControl>
 
                 <!-- MCP -->
