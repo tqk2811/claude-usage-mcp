@@ -56,6 +56,8 @@ public sealed class TaskRegistry
     /// The main transcript got an assistant message written at <paramref name="at"/>: a turn not started by a user
     /// prompt (e.g. resumed by a background task notification) is running. Only flips a <see cref="MainSessionState.Waiting"/>
     /// session whose wait began before <paramref name="at"/>, so the last reply of the turn that just ended does not count.
+    /// Also flips <see cref="MainSessionState.AwaitingUser"/> back to running: a granted permission has no hook of its own,
+    /// the next assistant message is the first sign the turn went on.
     /// </summary>
     public void MarkMainActive(string sessionId, DateTimeOffset at)
     {
@@ -63,7 +65,7 @@ public sealed class TaskRegistry
         lock (_lock)
         {
             if (_sessions.TryGetValue(sessionId, out SessionState? session)
-                && session.MainState == MainSessionState.Waiting && at > session.MainStateSince)
+                && session.MainState is MainSessionState.Waiting or MainSessionState.AwaitingUser && at > session.MainStateSince)
             {
                 session.SetMainState(MainSessionState.Running, _time.GetUtcNow()); // tray clock: transcript time may differ
                 if (at > session.LastActivity)
@@ -77,7 +79,7 @@ public sealed class TaskRegistry
 
     /// <summary>
     /// The user interrupted the main turn (Esc sends no <c>Stop</c> hook); the transcript line was written at <paramref name="at"/>.
-    /// Only flips a <see cref="MainSessionState.Running"/> session whose run began before <paramref name="at"/>,
+    /// Only flips a <see cref="MainSessionState.Running"/> or <see cref="MainSessionState.AwaitingUser"/> session whose state began before <paramref name="at"/>,
     /// so an interrupt of an earlier turn does not end a newer one.
     /// </summary>
     public void MarkMainWaiting(string sessionId, DateTimeOffset at)
@@ -86,7 +88,7 @@ public sealed class TaskRegistry
         lock (_lock)
         {
             if (_sessions.TryGetValue(sessionId, out SessionState? session)
-                && session.MainState == MainSessionState.Running && at > session.MainStateSince)
+                && session.MainState is MainSessionState.Running or MainSessionState.AwaitingUser && at > session.MainStateSince)
             {
                 session.SetMainState(MainSessionState.Waiting, _time.GetUtcNow());
                 changed = true;
@@ -107,7 +109,7 @@ public sealed class TaskRegistry
     }
 
     /// <summary>
-    /// Drops sessions with no task left, not running a main turn and no activity since <paramref name="cutoff"/>, and
+    /// Drops sessions with no task left, not running a main turn (nor awaiting the user's answer) and no activity since <paramref name="cutoff"/>, and
     /// any session (tasks or a running turn) with no activity for <see cref="StaleSessionTimeout"/> (closed without
     /// <c>SessionEnd</c>).
     /// </summary>
@@ -118,7 +120,7 @@ public sealed class TaskRegistry
         {
             DateTimeOffset staleCutoff = _time.GetUtcNow() - StaleSessionTimeout;
             List<string> idle = _sessions.Values
-                .Where(x => x.LastActivity < (x.Tasks.Count == 0 && x.MainState != MainSessionState.Running ? cutoff : DateTimeOffset.MinValue) || x.LastActivity < staleCutoff)
+                .Where(x => x.LastActivity < (x.Tasks.Count == 0 && x.MainState is not (MainSessionState.Running or MainSessionState.AwaitingUser) ? cutoff : DateTimeOffset.MinValue) || x.LastActivity < staleCutoff)
                 .Select(x => x.SessionId).ToList();
             foreach (string id in idle)
                 _sessions.Remove(id);
@@ -193,7 +195,11 @@ public sealed class TaskRegistry
                     changed |= Reconcile(session, e.BackgroundTasks);
                 break;
             case HookEventKind.PromptSubmitted:
+            case HookEventKind.UserAnswered:
                 changed |= session.SetMainState(MainSessionState.Running, now);
+                break;
+            case HookEventKind.AwaitingUser:
+                changed |= session.SetMainState(MainSessionState.AwaitingUser, now);
                 break;
         }
         return changed;

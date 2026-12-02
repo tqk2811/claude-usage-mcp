@@ -49,9 +49,11 @@ public sealed class ClaudeHookInstallerTests : IDisposable
     {
         Assert.True(_installer.Install(Url));
         JsonObject hooks = (JsonObject)ReadSettings()["hooks"]!;
-        Assert.Equal(["SessionEnd", "UserPromptSubmit", "SubagentStart", "SubagentStop", "Stop", "PostToolUse"], hooks.Select(x => x.Key));
+        Assert.Equal(["SessionEnd", "UserPromptSubmit", "SubagentStart", "SubagentStop", "Stop", "PreToolUse", "PermissionRequest", "PostToolUse"], hooks.Select(x => x.Key));
         JsonObject post = (JsonObject)hooks["PostToolUse"]![0]!;
-        Assert.Equal("Bash|PowerShell|Agent|Workflow|Monitor|TaskStop", (string?)post["matcher"]);
+        Assert.Equal("Bash|PowerShell|Agent|Workflow|Monitor|TaskStop|AskUserQuestion", (string?)post["matcher"]);
+        Assert.Equal("AskUserQuestion", (string?)hooks["PreToolUse"]![0]!["matcher"]);
+        Assert.False(((JsonObject)hooks["PermissionRequest"]![0]!).ContainsKey("matcher"));
         JsonObject hook = (JsonObject)post["hooks"]![0]!;
         Assert.Equal("http", (string?)hook["type"]);
         Assert.Equal(Url, (string?)hook["url"]);
@@ -84,6 +86,32 @@ public sealed class ClaudeHookInstallerTests : IDisposable
     {
         WriteSettings(UserSettings);
         Assert.True(_installer.Install(Url));
+        Assert.False(_installer.Install(Url));
+    }
+
+    [Fact]
+    public void Install_OlderEventSet_IsRewrittenToCurrentSet()
+    {
+        // What an older tray version installed: no question/permission hooks, narrower PostToolUse matcher.
+        string old = $$"""
+            {
+              "hooks": {
+                "SessionEnd": [ { "hooks": [ { "type": "http", "url": "{{Url}}", "timeout": 1 } ] } ],
+                "UserPromptSubmit": [ { "hooks": [ { "type": "http", "url": "{{Url}}", "timeout": 2 } ] } ],
+                "SubagentStart": [ { "hooks": [ { "type": "http", "url": "{{Url}}", "timeout": 2 } ] } ],
+                "SubagentStop": [ { "hooks": [ { "type": "http", "url": "{{Url}}", "timeout": 2 } ] } ],
+                "Stop": [ { "hooks": [ { "type": "http", "url": "{{Url}}", "timeout": 2 } ] } ],
+                "PostToolUse": [ { "matcher": "Bash|PowerShell|Agent|Workflow|Monitor|TaskStop", "hooks": [ { "type": "http", "url": "{{Url}}", "timeout": 2 } ] } ]
+              }
+            }
+            """;
+        WriteSettings(old);
+        Assert.True(_installer.Install(Url));
+        JsonObject hooks = (JsonObject)ReadSettings()["hooks"]!;
+        Assert.All(hooks, x => Assert.Single((JsonArray)x.Value!));
+        Assert.Equal("Bash|PowerShell|Agent|Workflow|Monitor|TaskStop|AskUserQuestion", (string?)hooks["PostToolUse"]![0]!["matcher"]);
+        Assert.True(hooks.ContainsKey("PreToolUse"));
+        Assert.True(hooks.ContainsKey("PermissionRequest"));
         Assert.False(_installer.Install(Url));
     }
 

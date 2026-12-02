@@ -10,6 +10,7 @@ public static class MainSessionStateText
         MainSessionState.Unknown => "TaskMonitorMainUnknown",
         MainSessionState.Running => "TaskMonitorMainRunning",
         MainSessionState.Waiting => "TaskMonitorMainWaiting",
+        MainSessionState.AwaitingUser => "TaskMonitorMainAwaitingUser",
         _ => throw new ArgumentOutOfRangeException(nameof(state), state, "MainSessionState without a label."),
     };
 }

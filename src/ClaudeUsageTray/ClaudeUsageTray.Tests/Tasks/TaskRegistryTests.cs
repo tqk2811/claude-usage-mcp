@@ -255,4 +255,63 @@ public class TaskRegistryTests
         Assert.Equal(1, _registry.RemoveIdleSessions(_time.GetUtcNow() - TimeSpan.FromMinutes(30)));
         Assert.Empty(_registry.GetSnapshot());
     }
+
+    [Fact]
+    public void AwaitingUser_FromQuestionOrPermission_ThenAnsweredOrStopped()
+    {
+        _registry.Apply(new HookEvent { Kind = HookEventKind.PromptSubmitted, SessionId = "s" });
+        _time.Advance(TimeSpan.FromSeconds(3));
+        int before = _changes;
+        _registry.Apply(new HookEvent { Kind = HookEventKind.AwaitingUser, SessionId = "s" });
+        Assert.Equal(MainSessionState.AwaitingUser, Session().MainState);
+        Assert.Equal(_time.GetUtcNow(), Session().MainStateSince);
+        Assert.Equal(before + 1, _changes);
+
+        _time.Advance(TimeSpan.FromSeconds(3));
+        _registry.Apply(new HookEvent { Kind = HookEventKind.UserAnswered, SessionId = "s" });
+        Assert.Equal(MainSessionState.Running, Session().MainState);
+
+        _registry.Apply(new HookEvent { Kind = HookEventKind.AwaitingUser, SessionId = "s" });
+        _registry.Apply(new HookEvent { Kind = HookEventKind.Stop, SessionId = "s" });
+        Assert.Equal(MainSessionState.Waiting, Session().MainState);
+    }
+
+    [Fact]
+    public void MarkMainActive_ResumesAwaitingUserOnlyAfterPromptShown()
+    {
+        _registry.Apply(new HookEvent { Kind = HookEventKind.AwaitingUser, SessionId = "s" }); // permission prompt
+        DateTimeOffset since = _time.GetUtcNow();
+        _registry.MarkMainActive("s", since - TimeSpan.FromSeconds(1)); // the tool_use line that asked
+        Assert.Equal(MainSessionState.AwaitingUser, Session().MainState);
+
+        _time.Advance(TimeSpan.FromSeconds(5));
+        _registry.MarkMainActive("s", since + TimeSpan.FromSeconds(4)); // granted: the turn goes on
+        Assert.Equal(MainSessionState.Running, Session().MainState);
+    }
+
+    [Fact]
+    public void MarkMainWaiting_EndsAwaitingUserAfterPromptShown()
+    {
+        _registry.Apply(new HookEvent { Kind = HookEventKind.AwaitingUser, SessionId = "s" });
+        DateTimeOffset since = _time.GetUtcNow();
+        _registry.MarkMainWaiting("s", since - TimeSpan.FromSeconds(1));
+        Assert.Equal(MainSessionState.AwaitingUser, Session().MainState);
+
+        _registry.MarkMainWaiting("s", since + TimeSpan.FromSeconds(2)); // Esc or a denied permission
+        Assert.Equal(MainSessionState.Waiting, Session().MainState);
+    }
+
+    [Fact]
+    public void RemoveIdleSessions_KeepsAwaitingUserSession_UntilStaleTimeout()
+    {
+        _registry.Apply(new HookEvent { Kind = HookEventKind.AwaitingUser, SessionId = "ask" });
+        _registry.Apply(new HookEvent { Kind = HookEventKind.Stop, SessionId = "wait" });
+        _time.Advance(TimeSpan.FromHours(1));
+        Assert.Equal(1, _registry.RemoveIdleSessions(_time.GetUtcNow() - TimeSpan.FromMinutes(30)));
+        Assert.Equal(["ask"], _registry.GetSnapshot().Select(x => x.SessionId));
+
+        _time.Advance(TaskRegistry.StaleSessionTimeout);
+        Assert.Equal(1, _registry.RemoveIdleSessions(_time.GetUtcNow() - TimeSpan.FromMinutes(30)));
+        Assert.Empty(_registry.GetSnapshot());
+    }
 }

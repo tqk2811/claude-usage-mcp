@@ -142,4 +142,28 @@ public class HookEventParserTests
         Assert.Equal(HookEventKind.Stop, e.Kind);
         Assert.Null(e.BackgroundTasks);
     }
+
+    [Fact]
+    public void PreToolUseAskUserQuestion_IsAwaitingUser()
+    {
+        HookEvent e = Parse("""{"session_id":"s","hook_event_name":"PreToolUse","tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"secret?"}]}}""")!;
+        Assert.Equal(HookEventKind.AwaitingUser, e.Kind);
+        Assert.Null(e.Description);
+    }
+
+    [Fact]
+    public void PreToolUseOtherTool_IsOnlyActivity()
+        => Assert.Equal(HookEventKind.Activity, Parse("""{"session_id":"s","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls"}}""")!.Kind);
+
+    [Fact]
+    public void PermissionRequest_IsAwaitingUser()
+    {
+        HookEvent e = Parse("""{"session_id":"s","hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"rm -rf x"}}""")!;
+        Assert.Equal(HookEventKind.AwaitingUser, e.Kind);
+        Assert.Null(e.Description);
+    }
+
+    [Fact]
+    public void PostToolUseAskUserQuestion_IsUserAnswered()
+        => Assert.Equal(HookEventKind.UserAnswered, Parse("""{"session_id":"s","hook_event_name":"PostToolUse","tool_name":"AskUserQuestion","tool_input":{},"tool_response":{"answers":{}}}""")!.Kind);
 }

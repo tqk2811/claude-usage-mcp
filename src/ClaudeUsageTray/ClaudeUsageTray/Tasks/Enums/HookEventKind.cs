@@ -26,5 +26,14 @@ public enum HookEventKind
     /// <summary><c>UserPromptSubmit</c>: the main turn started. The prompt text is never read.</summary>
     PromptSubmitted,
 
+    /// <summary>
+    /// <c>PreToolUse</c> of <c>AskUserQuestion</c> or any <c>PermissionRequest</c>: the turn waits for the user's answer.
+    /// The question and tool input are never read.
+    /// </summary>
+    AwaitingUser,
+
+    /// <summary><c>PostToolUse</c> of <c>AskUserQuestion</c>: the user answered, the turn goes on.</summary>
+    UserAnswered,
+
     SessionEnded,
 }

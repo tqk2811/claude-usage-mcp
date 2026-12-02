@@ -26,7 +26,9 @@ public sealed partial class ClaudeHookInstaller
         ("SubagentStart", null, 2),
         ("SubagentStop", null, 2),
         ("Stop", null, 2),
-        ("PostToolUse", "Bash|PowerShell|Agent|Workflow|Monitor|TaskStop", 2),
+        ("PreToolUse", "AskUserQuestion", 2),
+        ("PermissionRequest", null, 2),
+        ("PostToolUse", "Bash|PowerShell|Agent|Workflow|Monitor|TaskStop|AskUserQuestion", 2),
     ];
 
     private static readonly JsonSerializerOptions _writeOptions = new()

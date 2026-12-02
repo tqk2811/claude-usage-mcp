@@ -79,6 +79,14 @@ public sealed partial class HookEventParser
             case "UserPromptSubmit":
                 // Privacy: only the event matters, the "prompt" field is never read, stored or logged.
                 return baseEvent with { Kind = HookEventKind.PromptSubmitted };
+            case "PreToolUse":
+                // Privacy: only the tool name is read, never the question or the tool input.
+                return root.GetString("tool_name") == "AskUserQuestion"
+                    ? baseEvent with { Kind = HookEventKind.AwaitingUser }
+                    : baseEvent;
+            case "PermissionRequest":
+                // Privacy: the tool input is never read.
+                return baseEvent with { Kind = HookEventKind.AwaitingUser };
             case "PostToolUse":
                 return ParsePostToolUse(root, baseEvent);
             default:
@@ -155,6 +163,8 @@ public sealed partial class HookEventParser
                         input.GetString("name")) ?? toolName,
                 };
             }
+            case "AskUserQuestion":
+                return baseEvent with { Kind = HookEventKind.UserAnswered };
             case "TaskStop":
             {
                 string? id = FirstNonEmpty(input.GetString("task_id"), input.GetString("shell_id"));
