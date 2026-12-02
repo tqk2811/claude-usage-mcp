@@ -21,7 +21,10 @@ public sealed class SessionItem : ObservableObject
         string name = Path.GetFileName(trimmed);
         Name = name.Length > 0 ? name : trimmed.Length > 0 ? trimmed : LocalizationManager.Instance["TaskMonitorUnknownFolder"];
         MainState = session.MainState;
-        MainText = LocalizationManager.Instance[MainSessionStateText.ResourceKey(session.MainState)];
+        // Idle but with background tasks still running: "paused" rather than "idle".
+        MainText = session.MainState == MainSessionState.Waiting && session.Tasks.Count > 0
+            ? LocalizationManager.Instance["TaskMonitorMainPaused"]
+            : LocalizationManager.Instance[MainSessionStateText.ResourceKey(session.MainState)];
         _mainStateSince = session.MainStateSince;
         Tasks = session.Tasks.Select(x => new TaskItem(x, now)).ToList();
         Tick(now);

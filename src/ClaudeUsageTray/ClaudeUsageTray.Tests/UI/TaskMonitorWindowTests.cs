@@ -89,6 +89,12 @@ public class TaskMonitorWindowTests
             Assert.Equal(LocalizationManager.Instance["TaskMonitorMainWaiting"], viewModel.Sessions[1].MainText);
             Assert.Equal("0s", viewModel.Sessions[1].MainElapsed);
 
+            // Idle with a background task still running reads "paused".
+            registry.Apply(new HookEvent { Kind = HookEventKind.TaskStarted, SessionId = "r", TaskId = "b1", TaskKind = TaskKind.Shell });
+            registry.Apply(new HookEvent { Kind = HookEventKind.Stop, SessionId = "r" });
+            viewModel.Reload();
+            Assert.Equal(LocalizationManager.Instance["TaskMonitorMainPaused"], viewModel.Sessions[1].MainText);
+
             registry.Clear();
             viewModel.Reload();
             Assert.True(viewModel.IsEmpty);

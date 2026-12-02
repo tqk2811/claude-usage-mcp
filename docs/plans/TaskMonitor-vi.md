@@ -172,7 +172,7 @@ nền bị `TaskStop`, một subagent nền.
 ## Dòng phiên chính (main session)
 
 - Mỗi phiên trong registry đều hiện trong cửa sổ, kể cả khi không có task nền. Dưới tên thư mục có một dòng phiên chính:
-  chấm tròn (màu nhấn khi đang chạy, mờ khi chờ) + trạng thái "Đang chạy" / "Đang dừng" + thời gian từ lúc đổi trạng
+  chấm tròn (màu nhấn khi đang chạy, mờ khi chờ) + trạng thái "Đang chạy" / "Đã dừng" (còn subagent/task nền thì "Đang tạm dừng") + thời gian từ lúc đổi trạng
   thái. Phiên chưa thấy prompt hay `Stop` nào (tạo lười bởi sự kiện khác) hiện "Phiên chính", không có đồng hồ.
 - Hook mới `UserPromptSubmit` (timeout 2, không matcher) → `PromptSubmitted` → Đang chạy. `Stop` → Đang chờ; `Stop`
   thiếu `background_tasks` vẫn tính là hết lượt, chỉ không đối chiếu task. Tray không đọc, không lưu, không log nội dung
