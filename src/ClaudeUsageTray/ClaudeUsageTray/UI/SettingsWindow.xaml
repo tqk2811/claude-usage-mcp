@@ -5,7 +5,7 @@
                  xmlns:loc="clr-namespace:ClaudeUsageTray.Localization"
                  xmlns:controls="clr-namespace:ClaudeUsageTray.UI.Controls"
                  xmlns:app="clr-namespace:ClaudeUsageTray"
-                 Title="{x:Static app:App.DisplayName}" Width="980" Height="760" MinWidth="780" MinHeight="420"
+                 Title="{x:Static app:App.DisplayName}" Width="1100" Height="760" MinWidth="780" MinHeight="420"
                  WindowStartupLocation="CenterScreen"
                  ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica" WindowCornerPreference="Round">
     <ui:FluentWindow.Resources>
