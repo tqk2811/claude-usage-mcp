@@ -153,6 +153,7 @@ public sealed class TaskMonitorController : IDisposable
             {
                 _window?.ApplyTheme(config.Theme);
                 _window?.ApplyOverlay(config.TaskMonitorOpacity, config.TaskMonitorClickThrough);
+                UpdateVisibility();
             }
             ShowHookError();
             return;
@@ -190,7 +191,25 @@ public sealed class TaskMonitorController : IDisposable
             config.TaskMonitorWidth, config.TaskMonitorHeight, config.TaskMonitorOpacity, config.TaskMonitorClickThrough);
         _window.Moved += OnWindowMoved;
         _window.Resized += OnWindowMoved;
-        _window.Show();
+        UpdateVisibility();
+    }
+
+    /// <summary>Whether the window is on screen: always, unless auto-hide is on and no session is open.</summary>
+    public static bool ShouldShow(bool autoHide, int sessionCount) => !autoHide || sessionCount > 0;
+
+    /// <summary>
+    /// Shows or hides the window per <see cref="ShouldShow"/>. A plain <c>Hide</c>/<c>Show</c> (the window keeps its
+    /// position, <c>ShowActivated=False</c> keeps the focus where it is); it is not a close, so nothing is saved.
+    /// </summary>
+    private void UpdateVisibility()
+    {
+        if (_window is not { } window)
+            return;
+        bool show = ShouldShow(_config.Current.TaskMonitorAutoHide, _registry.GetSnapshot().Count);
+        if (show && !window.IsVisible)
+            window.Show();
+        else if (!show && window.IsVisible)
+            window.Hide();
     }
 
     private void CloseWindow()
@@ -222,7 +241,11 @@ public sealed class TaskMonitorController : IDisposable
 
     /// <summary>Registry changes come from HTTP and timer threads.</summary>
     private void OnRegistryChanged(object? sender, EventArgs e)
-        => _dispatcher.BeginInvoke(() => _viewModel?.Reload(), DispatcherPriority.Background);
+        => _dispatcher.BeginInvoke(() =>
+        {
+            _viewModel?.Reload();
+            UpdateVisibility();
+        }, DispatcherPriority.Background);
 
     /// <summary>Kind labels are baked into the rows.</summary>
     private void OnCultureChanged(object? sender, EventArgs e)

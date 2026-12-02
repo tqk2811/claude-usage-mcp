@@ -121,6 +121,7 @@ public partial class SettingsWindow : FluentWindow
         OpacitySlider.Value = data.TaskMonitorOpacity;
         OpacityText.Text = data.TaskMonitorOpacity.ToString("P0");
         ClickThroughBox.IsChecked = data.TaskMonitorClickThrough;
+        AutoHideBox.IsChecked = data.TaskMonitorAutoHide;
         _loading = wasLoading;
     }
 
@@ -281,6 +282,9 @@ public partial class SettingsWindow : FluentWindow
 
     private void OnClickThroughClick(object sender, RoutedEventArgs e)
         => TrySave(c => c with { TaskMonitorClickThrough = ClickThroughBox.IsChecked == true });
+
+    private void OnAutoHideClick(object sender, RoutedEventArgs e)
+        => TrySave(c => c with { TaskMonitorAutoHide = AutoHideBox.IsChecked == true });
 
     private void OnBoldClick(object sender, RoutedEventArgs e) => TrySave(c => c with { FontBold = BoldToggle.IsChecked == true });
 

@@ -25,6 +25,7 @@ public sealed class AppConfigTests : IDisposable
         AppConfig config = NewConfig();
         Assert.Equal(0.85, config.Current.TaskMonitorOpacity);
         Assert.False(config.Current.TaskMonitorClickThrough);
+        Assert.False(config.Current.TaskMonitorAutoHide);
     }
 
     [Theory]
@@ -44,11 +45,12 @@ public sealed class AppConfigTests : IDisposable
     public void OverlaySettings_SurviveReload_AndMissingKeysGetDefaults()
     {
         AppConfig config = NewConfig();
-        config.Update(c => c with { TaskMonitorOpacity = 0.6, TaskMonitorClickThrough = true });
+        config.Update(c => c with { TaskMonitorOpacity = 0.6, TaskMonitorClickThrough = true, TaskMonitorAutoHide = true });
         AppConfig reloaded = new(config.FilePath);
         reloaded.Load();
         Assert.Equal(0.6, reloaded.Current.TaskMonitorOpacity);
         Assert.True(reloaded.Current.TaskMonitorClickThrough);
+        Assert.True(reloaded.Current.TaskMonitorAutoHide);
 
         File.WriteAllText(config.FilePath, "{}");
         reloaded.Load();

@@ -143,6 +143,20 @@
                         </ui:CardControl.Header>
                         <CheckBox x:Name="ClickThroughBox" Click="OnClickThroughClick" />
                     </ui:CardControl>
+
+                    <ui:CardControl Margin="0,0,0,4">
+                        <ui:CardControl.Icon>
+                            <ui:SymbolIcon Symbol="EyeOff24" />
+                        </ui:CardControl.Icon>
+                        <ui:CardControl.Header>
+                            <StackPanel>
+                                <TextBlock Text="{loc:Tr TaskMonitorAutoHide}" FontSize="14" />
+                                <TextBlock Text="{loc:Tr TaskMonitorAutoHideNote}" FontSize="12" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                        </ui:CardControl.Header>
+                        <CheckBox x:Name="AutoHideBox" Click="OnAutoHideClick" />
+                    </ui:CardControl>
                 </StackPanel>
             </ScrollViewer>
 

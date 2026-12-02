@@ -62,4 +62,7 @@ public sealed record ConfigData
 
     /// <summary>Mouse clicks pass through the overlay to the window below (so it can no longer be dragged).</summary>
     public bool TaskMonitorClickThrough { get; set; }
+
+    /// <summary>While the task monitor is on, hide its window as long as no Claude Code session is open; it comes back with the first session.</summary>
+    public bool TaskMonitorAutoHide { get; set; }
 }
