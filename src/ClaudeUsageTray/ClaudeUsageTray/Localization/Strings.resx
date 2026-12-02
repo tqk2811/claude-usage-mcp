@@ -80,7 +80,7 @@ Starting with default settings.</value></data>
   <data name="TaskMonitorEmpty" xml:space="preserve"><value>No open Claude Code session</value></data>
   <data name="TaskMonitorMainUnknown" xml:space="preserve"><value>Main session</value></data>
   <data name="TaskMonitorMainRunning" xml:space="preserve"><value>Running</value></data>
-  <data name="TaskMonitorMainWaiting" xml:space="preserve"><value>Waiting for you</value></data>
+  <data name="TaskMonitorMainWaiting" xml:space="preserve"><value>Idle</value></data>
   <data name="TaskMonitorUnknownFolder" xml:space="preserve"><value>(unknown folder)</value></data>
   <data name="TaskKindShell" xml:space="preserve"><value>Shell</value></data>
   <data name="TaskKindSubagent" xml:space="preserve"><value>Agent</value></data>
