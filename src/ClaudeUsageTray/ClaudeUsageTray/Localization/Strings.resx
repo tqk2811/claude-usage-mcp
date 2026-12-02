@@ -15,6 +15,10 @@
   <data name="TipError" xml:space="preserve"><value>{0}: error: {1}</value></data>
   <data name="TipNoData" xml:space="preserve"><value>{0}: no data yet</value></data>
   <data name="PageTitle" xml:space="preserve"><value>Claude usage</value></data>
+  <data name="NavTaskMonitor" xml:space="preserve"><value>Task monitor</value></data>
+  <data name="NavUsage" xml:space="preserve"><value>Usage &amp; tray icons</value></data>
+  <data name="NavGeneral" xml:space="preserve"><value>General</value></data>
+  <data name="NavMcp" xml:space="preserve"><value>MCP</value></data>
   <data name="StatusHeader" xml:space="preserve"><value>Current usage</value></data>
   <data name="StatusLoading" xml:space="preserve"><value>Loading…</value></data>
   <data name="StatusUpdated" xml:space="preserve"><value>Updated {0}</value></data>

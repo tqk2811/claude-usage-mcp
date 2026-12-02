@@ -186,6 +186,22 @@ public partial class SettingsWindow : FluentWindow
 
     private void OnRefreshClick(object sender, RoutedEventArgs e) => _controller.RefreshNow();
 
+    // Shows the content panel named by the selected nav item's Tag. The selection lives only as long as this window.
+    private void OnNavSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        // XAML sets SelectedIndex inside InitializeComponent, before the panels exist.
+        if (McpPanel is null)
+            return;
+        string? selected = (NavList.SelectedItem as System.Windows.Controls.ListBoxItem)?.Tag as string;
+        if (selected is null)
+        {
+            NavList.SelectedIndex = 0;
+            return;
+        }
+        foreach (ScrollViewer panel in new[] { TaskPanel, UsagePanel, GeneralPanel, McpPanel })
+            panel.Visibility = panel.Name == selected ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private void OnIntervalChanged(object sender, RoutedEventArgs e)
     {
         if (_loading || IntervalBox.Value is not double seconds)

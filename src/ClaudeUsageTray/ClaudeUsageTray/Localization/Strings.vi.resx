@@ -15,6 +15,10 @@
   <data name="TipError" xml:space="preserve"><value>{0}: lỗi: {1}</value></data>
   <data name="TipNoData" xml:space="preserve"><value>{0}: chưa có dữ liệu</value></data>
   <data name="PageTitle" xml:space="preserve"><value>Mức dùng Claude</value></data>
+  <data name="NavTaskMonitor" xml:space="preserve"><value>Theo dõi tác vụ</value></data>
+  <data name="NavUsage" xml:space="preserve"><value>Mức dùng &amp; biểu tượng khay</value></data>
+  <data name="NavGeneral" xml:space="preserve"><value>Chung</value></data>
+  <data name="NavMcp" xml:space="preserve"><value>MCP</value></data>
   <data name="StatusHeader" xml:space="preserve"><value>Mức dùng hiện tại</value></data>
   <data name="StatusLoading" xml:space="preserve"><value>Đang tải…</value></data>
   <data name="StatusUpdated" xml:space="preserve"><value>Cập nhật lúc {0}</value></data>
