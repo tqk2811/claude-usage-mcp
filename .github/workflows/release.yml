@@ -1,0 +1,91 @@
+name: release
+
+# Push a tag vM.N.P to publish: one GitHub Release per tag. To rerun a release, dispatch on the TAG, not a branch.
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    if: github.ref_type == 'tag'
+    uses: ./.github/workflows/test.yml
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: test
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+      GIT_CLIFF_VERSION: 2.8.0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Publish
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet publish src/ClaudeUsageTray/ClaudeUsageTray/ClaudeUsageTray.csproj -c Release -o publish
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Check version matches tag
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $built = (Get-Item publish/ClaudeUsageTray.exe).VersionInfo.ProductVersion.Split('+')[0]
+          $expected = $env:TAG.TrimStart('v')
+          if ($built -ne $expected) { throw "Built version $built does not match tag $env:TAG" }
+          Write-Host "Version $built"
+
+      - name: Zip
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Compress-Archive -Path publish/* -DestinationPath "ClaudeUsageTray-$env:TAG.zip"
+
+      - name: Install git-cliff
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $v = $env:GIT_CLIFF_VERSION
+          $url = "https://github.com/orhun/git-cliff/releases/download/v$v/git-cliff-$v-x86_64-pc-windows-msvc.zip"
+          Invoke-WebRequest $url -OutFile git-cliff.zip
+          Expand-Archive git-cliff.zip -DestinationPath git-cliff
+          $exe = Get-ChildItem git-cliff -Recurse -Filter git-cliff.exe | Select-Object -First 1
+          Add-Content $env:GITHUB_PATH $exe.DirectoryName
+
+      - name: Release notes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $prev = git describe --tags --abbrev=0 --match "v[0-9]*.[0-9]*.[0-9]*" "$env:TAG^" 2>$null
+          # First tag: no range = whole history; the checkout is at the tag, so nothing after it.
+          $rangeArgs = if ($LASTEXITCODE -eq 0 -and $prev) { @("$prev..$env:TAG") } else { @() }
+          git-cliff --config cliff-release.toml @rangeArgs -o notes.md
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Content notes.md
+
+      - name: GitHub Release
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          gh release view $env:TAG *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release edit $env:TAG --notes-file notes.md
+          } else {
+            gh release create $env:TAG --title $env:TAG --notes-file notes.md --verify-tag
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          gh release upload $env:TAG "ClaudeUsageTray-$env:TAG.zip" --clobber
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
