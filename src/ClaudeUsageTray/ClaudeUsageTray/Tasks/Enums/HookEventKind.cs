@@ -17,8 +17,14 @@ public enum HookEventKind
 
     SubagentStopped,
 
-    /// <summary><c>Stop</c>: carries the full list of background tasks still running.</summary>
+    /// <summary>
+    /// <c>Stop</c>: the main turn ended. Carries the full list of background tasks still running, or <c>null</c> when
+    /// the body had no <c>background_tasks</c> (then the task list is left alone).
+    /// </summary>
     Stop,
+
+    /// <summary><c>UserPromptSubmit</c>: the main turn started. The prompt text is never read.</summary>
+    PromptSubmitted,
 
     SessionEnded,
 }

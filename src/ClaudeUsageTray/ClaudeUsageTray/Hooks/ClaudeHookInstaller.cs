@@ -22,6 +22,7 @@ public sealed partial class ClaudeHookInstaller
     private static readonly (string Event, string? Matcher, int Timeout)[] _events =
     [
         ("SessionEnd", null, 1),
+        ("UserPromptSubmit", null, 2),
         ("SubagentStart", null, 2),
         ("SubagentStop", null, 2),
         ("Stop", null, 2),

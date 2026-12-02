@@ -1,6 +1,7 @@
 using System.Runtime.ExceptionServices;
 using System.Windows;
 using ClaudeUsageTray.Config.Enums;
+using ClaudeUsageTray.Localization;
 using ClaudeUsageTray.Tasks;
 using ClaudeUsageTray.Tasks.Enums;
 using ClaudeUsageTray.Tasks.Models;
@@ -56,5 +57,40 @@ public class TaskMonitorWindowTests
                 Assert.True(content.DesiredSize.Height <= 160);
                 window.CloseForGood();
             }
+        });
+    [Fact]
+    public void SessionWithoutTasks_IsShown_WithMainSessionLine()
+        => RunSta(() =>
+        {
+            ManualTimeProvider time = new();
+            TaskRegistry registry = new(time);
+            registry.Apply(new HookEvent { Kind = HookEventKind.Activity, SessionId = "u", Cwd = @"D:\work\a" });
+            registry.Apply(new HookEvent { Kind = HookEventKind.PromptSubmitted, SessionId = "r", Cwd = @"D:\work\b" });
+            time.Advance(TimeSpan.FromSeconds(65));
+            TaskMonitorViewModel viewModel = new(registry, time);
+            Assert.False(viewModel.IsEmpty);
+            Assert.Equal(2, viewModel.Sessions.Count);
+
+            SessionItem unknown = viewModel.Sessions[0];
+            Assert.Equal(MainSessionState.Unknown, unknown.MainState);
+            Assert.Equal(LocalizationManager.Instance["TaskMonitorMainUnknown"], unknown.MainText);
+            Assert.False(unknown.HasMainElapsed);
+            Assert.Equal("", unknown.MainElapsed);
+
+            SessionItem running = viewModel.Sessions[1];
+            Assert.Equal(LocalizationManager.Instance["TaskMonitorMainRunning"], running.MainText);
+            Assert.Equal("1:05", running.MainElapsed);
+            time.Advance(TimeSpan.FromSeconds(10));
+            viewModel.Tick();
+            Assert.Equal("1:15", running.MainElapsed);
+
+            registry.Apply(new HookEvent { Kind = HookEventKind.Stop, SessionId = "r" });
+            viewModel.Reload();
+            Assert.Equal(LocalizationManager.Instance["TaskMonitorMainWaiting"], viewModel.Sessions[1].MainText);
+            Assert.Equal("0s", viewModel.Sessions[1].MainElapsed);
+
+            registry.Clear();
+            viewModel.Reload();
+            Assert.True(viewModel.IsEmpty);
         });
 }

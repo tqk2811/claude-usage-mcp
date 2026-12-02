@@ -28,6 +28,16 @@ public class TaskMonitorTextTests
             Assert.False(string.IsNullOrWhiteSpace(strings.GetValueOrDefault(TaskKindText.ResourceKey(kind))), $"{culture}: {kind}");
     }
 
+    [Theory]
+    [InlineData("en")]
+    [InlineData("vi")]
+    public void EveryMainSessionState_HasLabel(string culture)
+    {
+        Dictionary<string, string> strings = Strings(culture);
+        foreach (MainSessionState state in Enum.GetValues<MainSessionState>())
+            Assert.False(string.IsNullOrWhiteSpace(strings.GetValueOrDefault(MainSessionStateText.ResourceKey(state))), $"{culture}: {state}");
+    }
+
     [Fact]
     public void VietnameseResources_HaveEveryEnglishKey()
         => Assert.Empty(Strings("en").Keys.Except(Strings("vi").Keys));

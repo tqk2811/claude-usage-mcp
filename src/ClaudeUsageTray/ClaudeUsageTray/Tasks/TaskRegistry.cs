@@ -52,6 +52,50 @@ public sealed class TaskRegistry
             Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>
+    /// The main transcript got an assistant message written at <paramref name="at"/>: a turn not started by a user
+    /// prompt (e.g. resumed by a background task notification) is running. Only flips a <see cref="MainSessionState.Waiting"/>
+    /// session whose wait began before <paramref name="at"/>, so the last reply of the turn that just ended does not count.
+    /// </summary>
+    public void MarkMainActive(string sessionId, DateTimeOffset at)
+    {
+        bool changed = false;
+        lock (_lock)
+        {
+            if (_sessions.TryGetValue(sessionId, out SessionState? session)
+                && session.MainState == MainSessionState.Waiting && at > session.MainStateSince)
+            {
+                session.SetMainState(MainSessionState.Running, _time.GetUtcNow()); // tray clock: transcript time may differ
+                if (at > session.LastActivity)
+                    session.LastActivity = at;
+                changed = true;
+            }
+        }
+        if (changed)
+            Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// The user interrupted the main turn (Esc sends no <c>Stop</c> hook); the transcript line was written at <paramref name="at"/>.
+    /// Only flips a <see cref="MainSessionState.Running"/> session whose run began before <paramref name="at"/>,
+    /// so an interrupt of an earlier turn does not end a newer one.
+    /// </summary>
+    public void MarkMainWaiting(string sessionId, DateTimeOffset at)
+    {
+        bool changed = false;
+        lock (_lock)
+        {
+            if (_sessions.TryGetValue(sessionId, out SessionState? session)
+                && session.MainState == MainSessionState.Running && at > session.MainStateSince)
+            {
+                session.SetMainState(MainSessionState.Waiting, _time.GetUtcNow());
+                changed = true;
+            }
+        }
+        if (changed)
+            Changed?.Invoke(this, EventArgs.Empty);
+    }
+
     /// <summary>Marks activity seen outside hooks (transcript written at <paramref name="at"/>).</summary>
     public void Touch(string sessionId, DateTimeOffset at)
     {
@@ -63,8 +107,9 @@ public sealed class TaskRegistry
     }
 
     /// <summary>
-    /// Drops sessions with no task left and no activity since <paramref name="cutoff"/>, and sessions with tasks but no
-    /// activity for <see cref="StaleSessionTimeout"/> (closed without <c>SessionEnd</c>).
+    /// Drops sessions with no task left, not running a main turn and no activity since <paramref name="cutoff"/>, and
+    /// any session (tasks or a running turn) with no activity for <see cref="StaleSessionTimeout"/> (closed without
+    /// <c>SessionEnd</c>).
     /// </summary>
     public int RemoveIdleSessions(DateTimeOffset cutoff)
     {
@@ -73,7 +118,7 @@ public sealed class TaskRegistry
         {
             DateTimeOffset staleCutoff = _time.GetUtcNow() - StaleSessionTimeout;
             List<string> idle = _sessions.Values
-                .Where(x => x.LastActivity < (x.Tasks.Count == 0 ? cutoff : DateTimeOffset.MinValue) || x.LastActivity < staleCutoff)
+                .Where(x => x.LastActivity < (x.Tasks.Count == 0 && x.MainState != MainSessionState.Running ? cutoff : DateTimeOffset.MinValue) || x.LastActivity < staleCutoff)
                 .Select(x => x.SessionId).ToList();
             foreach (string id in idle)
                 _sessions.Remove(id);
@@ -142,8 +187,13 @@ public sealed class TaskRegistry
                 Remember(session.StoppedAgents, e.TaskId, now);
                 changed |= session.RemoveTask(e.TaskId);
                 break;
-            case HookEventKind.Stop when e.BackgroundTasks is not null:
-                changed |= Reconcile(session, e.BackgroundTasks);
+            case HookEventKind.Stop:
+                changed |= session.SetMainState(MainSessionState.Waiting, now);
+                if (e.BackgroundTasks is not null)
+                    changed |= Reconcile(session, e.BackgroundTasks);
+                break;
+            case HookEventKind.PromptSubmitted:
+                changed |= session.SetMainState(MainSessionState.Running, now);
                 break;
         }
         return changed;
@@ -211,7 +261,21 @@ public sealed class TaskRegistry
 
         public Dictionary<string, DateTimeOffset> StoppedAgents { get; } = new(StringComparer.Ordinal);
 
+        public MainSessionState MainState { get; private set; }
+
+        public DateTimeOffset MainStateSince { get; private set; }
+
         public bool RemoveTask(string id) => Tasks.RemoveAll(x => x.Id == id) > 0;
+
+        /// <returns><c>true</c> when the state changed (the same state again keeps its start time).</returns>
+        public bool SetMainState(MainSessionState state, DateTimeOffset since)
+        {
+            if (state == MainState)
+                return false;
+            MainState = state;
+            MainStateSince = since;
+            return true;
+        }
 
         public ClaudeSession ToSnapshot() => new()
         {
@@ -220,6 +284,8 @@ public sealed class TaskRegistry
             TranscriptPath = TranscriptPath,
             LastActivity = LastActivity,
             Tasks = Tasks.ToList(),
+            MainState = MainState,
+            MainStateSince = MainStateSince,
         };
     }
 }

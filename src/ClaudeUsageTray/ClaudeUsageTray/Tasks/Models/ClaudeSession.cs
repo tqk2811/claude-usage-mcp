@@ -1,3 +1,5 @@
+using ClaudeUsageTray.Tasks.Enums;
+
 namespace ClaudeUsageTray.Tasks.Models;
 
 /// <summary>Immutable snapshot of one open Claude Code session and its background tasks (oldest first).</summary>
@@ -13,4 +15,9 @@ public sealed record ClaudeSession
     public required DateTimeOffset LastActivity { get; init; }
 
     public required IReadOnlyList<RunningTask> Tasks { get; init; }
+
+    public MainSessionState MainState { get; init; }
+
+    /// <summary>When <see cref="MainState"/> last changed; meaningless while <see cref="MainSessionState.Unknown"/>.</summary>
+    public DateTimeOffset MainStateSince { get; init; }
 }

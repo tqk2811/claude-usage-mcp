@@ -127,4 +127,19 @@ public class HookEventParserTests
     [Fact]
     public void UnknownEvent_IsActivity()
         => Assert.Equal(HookEventKind.Activity, Parse("""{"session_id":"s","hook_event_name":"Notification"}""")!.Kind);
+    [Fact]
+    public void UserPromptSubmit_IsPromptSubmitted_WithoutPromptText()
+    {
+        HookEvent e = Parse("""{"session_id":"s","hook_event_name":"UserPromptSubmit","prompt":"secret text"}""")!;
+        Assert.Equal(HookEventKind.PromptSubmitted, e.Kind);
+        Assert.DoesNotContain("secret", e.ToString());
+    }
+
+    [Fact]
+    public void Stop_WithoutBackgroundTasks_IsStopWithNullList()
+    {
+        HookEvent e = Parse("""{"session_id":"s","hook_event_name":"Stop"}""")!;
+        Assert.Equal(HookEventKind.Stop, e.Kind);
+        Assert.Null(e.BackgroundTasks);
+    }
 }

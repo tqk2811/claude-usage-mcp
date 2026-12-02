@@ -23,6 +23,6 @@ public sealed record HookEvent
 
     public string? Model { get; init; }
 
-    /// <summary>Set for <see cref="HookEventKind.Stop"/>: every background task still running.</summary>
+    /// <summary>Set for <see cref="HookEventKind.Stop"/>: every background task still running; <c>null</c> when not reported.</summary>
     public IReadOnlyList<BackgroundTaskInfo>? BackgroundTasks { get; init; }
 }

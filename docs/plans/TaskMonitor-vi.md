@@ -56,6 +56,7 @@ Mẫu ghi vào `~/.claude/settings.json` (port lấy từ config):
 {
   "hooks": {
     "SessionEnd":    [{ "hooks": [{ "type": "http", "url": "http://127.0.0.1:52417/hooks?source=claude-usage-tray", "timeout": 1 }] }],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "http", "url": "http://127.0.0.1:52417/hooks?source=claude-usage-tray", "timeout": 2 }] }],
     "SubagentStart": [{ "hooks": [{ "type": "http", "url": "http://127.0.0.1:52417/hooks?source=claude-usage-tray", "timeout": 2 }] }],
     "SubagentStop":  [{ "hooks": [{ "type": "http", "url": "http://127.0.0.1:52417/hooks?source=claude-usage-tray", "timeout": 2 }] }],
     "Stop":          [{ "hooks": [{ "type": "http", "url": "http://127.0.0.1:52417/hooks?source=claude-usage-tray", "timeout": 2 }] }],
@@ -167,3 +168,23 @@ nền bị `TaskStop`, một subagent nền.
 - WPF-UI gắn backdrop Mica lên `Application.MainWindow`; overlay mở trước Settings thì bị coi là MainWindow và mất trong suốt.
   `ThemeController` đặt MainWindow là cửa sổ Settings trước khi áp theme.
 - `WindowChrome` và `ResizeMode=CanResize` không dùng cho overlay; đổi kích thước qua `WM_NCHITTEST`, `SC_SIZE`, `WM_SETCURSOR`.
+
+## Dòng phiên chính (main session)
+
+- Mỗi phiên trong registry đều hiện trong cửa sổ, kể cả khi không có task nền. Dưới tên thư mục có một dòng phiên chính:
+  chấm tròn (màu nhấn khi đang chạy, mờ khi chờ) + trạng thái "Đang chạy" / "Đang chờ bạn" + thời gian từ lúc đổi trạng
+  thái. Phiên chưa thấy prompt hay `Stop` nào (tạo lười bởi sự kiện khác) hiện "Phiên chính", không có đồng hồ.
+- Hook mới `UserPromptSubmit` (timeout 2, không matcher) → `PromptSubmitted` → Đang chạy. `Stop` → Đang chờ; `Stop`
+  thiếu `background_tasks` vẫn tính là hết lượt, chỉ không đối chiếu task. Tray không đọc, không lưu, không log nội dung
+  prompt. Cài đặt cũ thiếu `UserPromptSubmit` được bổ sung khi tray khởi động (`Install` thấy bộ hook khác thì cài lại).
+- Lượt không do user gõ (Claude chạy tiếp khi có `<task-notification>`, prompt của cron có thể không bắn
+  `UserPromptSubmit`): `TranscriptWatcher` thấy dòng `type: "assistant"` (không phải `isSidechain`) có `timestamp` SAU
+  lúc phiên chuyển sang chờ thì đổi lại Đang chạy. So `timestamp` để câu trả lời cuối của lượt vừa xong (ghi trước `Stop`)
+  không bị tính. Giới hạn: chỉ nhận ra khi assistant đã ghi dòng đầu tiên (trễ tới một chu kỳ poll), và phụ thuộc định
+  dạng transcript không có trong tài liệu.
+- Ngắt bằng Esc không bắn hook `Stop`: `TranscriptWatcher` thấy dòng `type: "user"` (không `isSidechain`) có nội dung
+  (chuỗi, hoặc mảng `{type:"text"}`) bắt đầu bằng `[Request interrupted by user` và `timestamp` SAU lúc chuyển sang chạy
+  thì đổi sang Đang chờ (`MarkMainWaiting`). Đồng hồ trạng thái luôn lấy giờ của tray, không lấy `timestamp` transcript.
+  Giới hạn còn lại: lượt kết thúc vì lỗi API mà không có `Stop` vẫn hiện Đang chạy tới prompt kế tiếp (hoặc quá hạn 4 giờ).
+- Dọn phiên: phiên đang chạy không bị dọn theo mốc "không task, im 30 phút" mà chỉ theo `StaleSessionTimeout` (4 giờ);
+  phiên đang chờ và không có task vẫn bị dọn sau 30 phút.

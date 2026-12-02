@@ -167,4 +167,92 @@ public class TaskRegistryTests
             Assert.True(thread.Join(TimeSpan.FromSeconds(30)));
         Assert.All(_registry.GetSnapshot(), x => Assert.Empty(x.Tasks));
     }
+    private ClaudeSession Session(string sessionId = "s") => _registry.GetSnapshot().Single(x => x.SessionId == sessionId);
+
+    [Fact]
+    public void MainState_UnknownThenRunningThenWaiting_RaisesChanged()
+    {
+        _registry.Apply(new HookEvent { Kind = HookEventKind.Activity, SessionId = "s" });
+        Assert.Equal(MainSessionState.Unknown, Session().MainState);
+
+        int before = _changes;
+        _registry.Apply(new HookEvent { Kind = HookEventKind.PromptSubmitted, SessionId = "s" });
+        Assert.Equal(MainSessionState.Running, Session().MainState);
+        Assert.Equal(_time.GetUtcNow(), Session().MainStateSince);
+        Assert.Equal(before + 1, _changes);
+
+        _time.Advance(TimeSpan.FromSeconds(10));
+        _registry.Apply(new HookEvent { Kind = HookEventKind.Stop, SessionId = "s" });
+        Assert.Equal(MainSessionState.Waiting, Session().MainState);
+        Assert.Equal(_time.GetUtcNow(), Session().MainStateSince);
+        Assert.Equal(before + 2, _changes);
+
+        // Same state again keeps its start time and is no visible change.
+        _time.Advance(TimeSpan.FromSeconds(5));
+        _registry.Apply(new HookEvent { Kind = HookEventKind.Stop, SessionId = "s" });
+        Assert.Equal(_time.GetUtcNow() - TimeSpan.FromSeconds(5), Session().MainStateSince);
+        Assert.Equal(before + 2, _changes);
+    }
+
+    [Fact]
+    public void Stop_WithoutBackgroundTasks_KeepsShellTasks()
+    {
+        _registry.Apply(Started("s", "b1"));
+        _registry.Apply(new HookEvent { Kind = HookEventKind.Stop, SessionId = "s" });
+        Assert.Single(Tasks("s"));
+        Assert.Equal(MainSessionState.Waiting, Session().MainState);
+    }
+
+    [Fact]
+    public void MarkMainActive_FlipsOnlyWaitingSessionAfterWaitBegan()
+    {
+        _registry.Apply(new HookEvent { Kind = HookEventKind.Activity, SessionId = "s" });
+        _registry.MarkMainActive("s", _time.GetUtcNow() + TimeSpan.FromSeconds(1));
+        Assert.Equal(MainSessionState.Unknown, Session().MainState);
+
+        _registry.Apply(new HookEvent { Kind = HookEventKind.Stop, SessionId = "s" });
+        DateTimeOffset waitingSince = _time.GetUtcNow();
+        _registry.MarkMainActive("s", waitingSince - TimeSpan.FromSeconds(1)); // last reply of the ended turn
+        Assert.Equal(MainSessionState.Waiting, Session().MainState);
+
+        int before = _changes;
+        _registry.MarkMainActive("s", waitingSince + TimeSpan.FromSeconds(3));
+        Assert.Equal(MainSessionState.Running, Session().MainState);
+        Assert.Equal(_time.GetUtcNow(), Session().MainStateSince); // tray clock, not the transcript time
+        Assert.Equal(before + 1, _changes);
+    }
+
+    [Fact]
+    public void MarkMainWaiting_FlipsOnlyRunningSessionAfterRunBegan()
+    {
+        _registry.Apply(new HookEvent { Kind = HookEventKind.Stop, SessionId = "s" });
+        _registry.MarkMainWaiting("s", _time.GetUtcNow() + TimeSpan.FromSeconds(1));
+        Assert.Equal(MainSessionState.Waiting, Session().MainState);
+
+        _registry.Apply(new HookEvent { Kind = HookEventKind.PromptSubmitted, SessionId = "s" });
+        DateTimeOffset runningSince = _time.GetUtcNow();
+        _registry.MarkMainWaiting("s", runningSince - TimeSpan.FromSeconds(1)); // interrupt of an earlier turn
+        Assert.Equal(MainSessionState.Running, Session().MainState);
+
+        _time.Advance(TimeSpan.FromSeconds(5));
+        int before = _changes;
+        _registry.MarkMainWaiting("s", runningSince + TimeSpan.FromSeconds(2));
+        Assert.Equal(MainSessionState.Waiting, Session().MainState);
+        Assert.Equal(_time.GetUtcNow(), Session().MainStateSince);
+        Assert.Equal(before + 1, _changes);
+    }
+
+    [Fact]
+    public void RemoveIdleSessions_KeepsRunningSessionWithoutTasks_UntilStaleTimeout()
+    {
+        _registry.Apply(new HookEvent { Kind = HookEventKind.PromptSubmitted, SessionId = "run" });
+        _registry.Apply(new HookEvent { Kind = HookEventKind.Stop, SessionId = "wait" });
+        _time.Advance(TimeSpan.FromHours(1));
+        Assert.Equal(1, _registry.RemoveIdleSessions(_time.GetUtcNow() - TimeSpan.FromMinutes(30)));
+        Assert.Equal(["run"], _registry.GetSnapshot().Select(x => x.SessionId));
+
+        _time.Advance(TaskRegistry.StaleSessionTimeout);
+        Assert.Equal(1, _registry.RemoveIdleSessions(_time.GetUtcNow() - TimeSpan.FromMinutes(30)));
+        Assert.Empty(_registry.GetSnapshot());
+    }
 }

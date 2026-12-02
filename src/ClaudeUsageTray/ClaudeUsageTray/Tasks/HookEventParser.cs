@@ -71,9 +71,14 @@ public sealed partial class HookEventParser
                     ? baseEvent with { Kind = HookEventKind.SubagentStopped, TaskId = stoppedId }
                     : baseEvent;
             case "Stop":
-                return root["background_tasks"] is JsonArray tasks
-                    ? baseEvent with { Kind = HookEventKind.Stop, BackgroundTasks = ParseBackgroundTasks(tasks) }
-                    : baseEvent;
+                return baseEvent with
+                {
+                    Kind = HookEventKind.Stop,
+                    BackgroundTasks = root["background_tasks"] is JsonArray tasks ? ParseBackgroundTasks(tasks) : null,
+                };
+            case "UserPromptSubmit":
+                // Privacy: only the event matters, the "prompt" field is never read, stored or logged.
+                return baseEvent with { Kind = HookEventKind.PromptSubmitted };
             case "PostToolUse":
                 return ParsePostToolUse(root, baseEvent);
             default:

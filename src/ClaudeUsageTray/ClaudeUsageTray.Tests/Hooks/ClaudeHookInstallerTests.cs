@@ -49,7 +49,7 @@ public sealed class ClaudeHookInstallerTests : IDisposable
     {
         Assert.True(_installer.Install(Url));
         JsonObject hooks = (JsonObject)ReadSettings()["hooks"]!;
-        Assert.Equal(["SessionEnd", "SubagentStart", "SubagentStop", "Stop", "PostToolUse"], hooks.Select(x => x.Key));
+        Assert.Equal(["SessionEnd", "UserPromptSubmit", "SubagentStart", "SubagentStop", "Stop", "PostToolUse"], hooks.Select(x => x.Key));
         JsonObject post = (JsonObject)hooks["PostToolUse"]![0]!;
         Assert.Equal("Bash|PowerShell|Agent|Workflow|Monitor|TaskStop", (string?)post["matcher"]);
         JsonObject hook = (JsonObject)post["hooks"]![0]!;
@@ -230,5 +230,21 @@ public sealed class ClaudeHookInstallerTests : IDisposable
         WriteSettings("  ");
         Assert.True(_installer.Install(Url));
         Assert.True(_installer.IsInstalled(Url));
+    }
+    [Fact]
+    public void Install_OverOlderVersionWithoutUserPromptSubmit_AddsIt()
+    {
+        // What a tray version before UserPromptSubmit wrote.
+        Assert.True(_installer.Install(Url));
+        JsonObject settings = ReadSettings();
+        ((JsonObject)settings["hooks"]!).Remove("UserPromptSubmit");
+        WriteSettings(settings.ToJsonString());
+
+        Assert.True(_installer.Install(Url));
+        JsonObject hooks = (JsonObject)ReadSettings()["hooks"]!;
+        JsonObject group = (JsonObject)Assert.Single((JsonArray)hooks["UserPromptSubmit"]!)!;
+        Assert.False(group.ContainsKey("matcher"));
+        Assert.Equal(2, (int)group["hooks"]![0]!["timeout"]!);
+        Assert.All(hooks, x => Assert.Single((JsonArray)x.Value!));
     }
 }

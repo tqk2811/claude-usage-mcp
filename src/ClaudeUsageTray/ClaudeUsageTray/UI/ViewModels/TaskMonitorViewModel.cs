@@ -5,7 +5,7 @@ using ClaudeUsageTray.Tasks.Models;
 namespace ClaudeUsageTray.UI.ViewModels;
 
 /// <summary>
-/// What the task monitor window shows: sessions that have at least one task. Call <see cref="Reload"/> and
+/// What the task monitor window shows: every open session (main-session line and its tasks). Call <see cref="Reload"/> and
 /// <see cref="Tick"/> on the UI thread.
 /// </summary>
 public sealed class TaskMonitorViewModel : ObservableObject
@@ -49,7 +49,7 @@ public sealed class TaskMonitorViewModel : ObservableObject
         DateTimeOffset now = _time.GetUtcNow();
         IReadOnlyList<ClaudeSession> sessions = _registry.GetSnapshot();
         Sessions.Clear();
-        foreach (ClaudeSession session in sessions.Where(x => x.Tasks.Count > 0))
+        foreach (ClaudeSession session in sessions)
             Sessions.Add(new SessionItem(session, now));
         IsEmpty = Sessions.Count == 0;
     }
@@ -58,9 +58,6 @@ public sealed class TaskMonitorViewModel : ObservableObject
     {
         DateTimeOffset now = _time.GetUtcNow();
         foreach (SessionItem session in Sessions)
-        {
-            foreach (TaskItem task in session.Tasks)
-                task.Tick(now);
-        }
+            session.Tick(now);
     }
 }

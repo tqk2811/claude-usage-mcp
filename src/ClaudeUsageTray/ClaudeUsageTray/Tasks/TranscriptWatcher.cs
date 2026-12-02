@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -13,7 +14,10 @@ namespace ClaudeUsageTray.Tasks;
 /// appended since the last poll. A <c>queue-operation</c> line carrying a <c>&lt;task-notification&gt;</c> ends that
 /// task (no hook reports the end of a background shell). A line still being written is kept until its newline
 /// arrives. The transcript write time counts as session activity; sessions idle longer than the timeout and without
-/// tasks are dropped (closed terminal, crash: no <c>SessionEnd</c>).
+/// tasks are dropped (closed terminal, crash: no <c>SessionEnd</c>). An <c>assistant</c> line (not a sidechain) whose
+/// <c>timestamp</c> is after the session went waiting marks the main turn running again (<see cref="TaskRegistry.MarkMainActive"/>):
+/// turns not started by <c>UserPromptSubmit</c>, such as a resume on a task notification. A user line
+/// <c>[Request interrupted by user…</c> (Esc sends no <c>Stop</c>) newer than the running mark ends the turn (<see cref="TaskRegistry.MarkMainWaiting"/>).
 /// </summary>
 public sealed partial class TranscriptWatcher : IDisposable
 {
@@ -167,6 +171,72 @@ public sealed partial class TranscriptWatcher : IDisposable
         ProcessBytes(sessionId, state, buffer.AsSpan(0, read));
     }
 
+    /// <summary>What a main-conversation transcript line says about the main turn.</summary>
+    public enum MainLineKind
+    {
+        /// <summary>An assistant message: the turn is running.</summary>
+        Assistant,
+
+        /// <summary>The user pressed Esc: the turn ended without a <c>Stop</c> hook.</summary>
+        Interrupt,
+    }
+
+    /// <summary>A main-conversation line that tells the turn state, with its write time.</summary>
+    public readonly record struct MainLine(MainLineKind Kind, DateTimeOffset At);
+
+    private const string InterruptMarker = "[Request interrupted by user";
+
+    /// <summary>Assistant message or user interrupt of the main conversation (not a sidechain); <c>null</c> for any other line.</summary>
+    public static MainLine? ParseMainLine(string line)
+    {
+        // Cheap filter first: most lines are neither and some are huge.
+        bool maybeAssistant = line.Contains("\"assistant\"", StringComparison.Ordinal);
+        if (!maybeAssistant && !line.Contains("Request interrupted by user", StringComparison.Ordinal))
+            return null;
+        JsonObject? root;
+        try
+        {
+            root = JsonNode.Parse(line) as JsonObject;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+        if (root is null || root.GetBool("isSidechain"))
+            return null;
+        MainLineKind kind;
+        switch (root.GetString("type"))
+        {
+            case "assistant":
+                kind = MainLineKind.Assistant;
+                break;
+            case "user" when IsInterrupt(root):
+                kind = MainLineKind.Interrupt;
+                break;
+            default:
+                return null;
+        }
+        return DateTimeOffset.TryParse(root.GetString("timestamp"), CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal, out DateTimeOffset at) ? new MainLine(kind, at) : null;
+    }
+
+    private static bool IsInterrupt(JsonObject root)
+    {
+        JsonNode? content = (root["message"] as JsonObject)?["content"];
+        if (content is JsonValue value)
+            return value.TryGetValue(out string? text) && text.StartsWith(InterruptMarker, StringComparison.Ordinal);
+        if (content is JsonArray items)
+        {
+            foreach (JsonNode? item in items)
+            {
+                if (item is JsonObject obj && obj.GetString("type") == "text"
+                    && obj.GetString("text") is { } t && t.StartsWith(InterruptMarker, StringComparison.Ordinal))
+                    return true;
+            }
+        }
+        return false;
+    }
+
     private void ProcessBytes(string sessionId, FileState state, ReadOnlySpan<byte> data)
     {
         while (data.Length > 0)
@@ -207,6 +277,13 @@ public sealed partial class TranscriptWatcher : IDisposable
             {
                 _log?.Info($"Task {notification.TaskId} ended ({notification.Status})");
                 _registry.CompleteTask(sessionId, notification.TaskId);
+            }
+            if (ParseMainLine(line) is MainLine main)
+            {
+                if (main.Kind == MainLineKind.Interrupt)
+                    _registry.MarkMainWaiting(sessionId, main.At);
+                else
+                    _registry.MarkMainActive(sessionId, main.At);
             }
         }
     }

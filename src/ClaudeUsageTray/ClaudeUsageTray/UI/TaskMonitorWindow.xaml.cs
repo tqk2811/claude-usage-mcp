@@ -77,6 +77,7 @@ public partial class TaskMonitorWindow : Window
         SetBrush("TmBorder", dark ? "#3A3A3A" : "#D0D0D0");
         SetBrush("TmForeground", dark ? "#FFFFFF" : "#1B1B1B");
         SetBrush("TmSecondary", dark ? "#C5C5C5" : "#5F5F5F");
+        SetBrush("TmAccent", dark ? "#4CC2FF" : "#0067C0");
     }
 
     /// <summary>Sets the opacity of the whole window and whether mouse clicks pass through it.</summary>
