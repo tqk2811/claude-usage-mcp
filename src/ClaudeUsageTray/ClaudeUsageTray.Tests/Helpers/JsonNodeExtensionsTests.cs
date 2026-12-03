@@ -25,4 +25,17 @@ public sealed class JsonNodeExtensionsTests
         Assert.False(_obj.GetBool("missing"));
         Assert.False(((JsonObject?)null).GetBool("t"));
     }
+
+    [Fact]
+    public void GetBoolOrNull_AndGetInt64_AreNullWhenAbsentOrOtherType()
+    {
+        JsonObject obj = JsonNode.Parse("""{"t":true,"n":1798748220000,"d":2.0,"f":1.5,"s":"1"}""")!.AsObject();
+        Assert.True(obj.GetBoolOrNull("t"));
+        Assert.Null(obj.GetBoolOrNull("n"));
+        Assert.Equal(1798748220000, obj.GetInt64("n"));
+        Assert.Equal(2, obj.GetInt64("d"));
+        Assert.Null(obj.GetInt64("f"));
+        Assert.Null(obj.GetInt64("s"));
+        Assert.Null(obj.GetInt64("missing"));
+    }
 }

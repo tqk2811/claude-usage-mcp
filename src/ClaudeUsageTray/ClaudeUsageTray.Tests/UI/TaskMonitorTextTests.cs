@@ -51,4 +51,34 @@ public class TaskMonitorTextTests
     [InlineData(-5, "0s")]
     public void ElapsedFormatter_Formats(double seconds, string expected)
         => Assert.Equal(expected, ElapsedFormatter.Format(TimeSpan.FromSeconds(seconds)));
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("vi")]
+    public void CronLabels_Exist(string culture)
+    {
+        Dictionary<string, string> strings = Strings(culture);
+        Assert.False(string.IsNullOrWhiteSpace(strings.GetValueOrDefault("TaskMonitorCrons")));
+        Assert.False(string.IsNullOrWhiteSpace(strings.GetValueOrDefault("TaskMonitorCronsTip")));
+    }
+
+    [Fact]
+    public void CronNextRun_IsLocalTimeTodayDateOtherwiseEmptyWhenPassed()
+    {
+        TimeZoneInfo zone = TimeZoneInfo.CreateCustomTimeZone("plus7", TimeSpan.FromHours(7), "plus7", "plus7");
+        DateTimeOffset now = new(2026, 12, 2, 10, 0, 0, TimeSpan.Zero); // 17:00 local
+        Assert.Equal("18:30", CronText.FormatNextRun(now.AddMinutes(90), now, zone));
+        Assert.Equal("03/12 01:00", CronText.FormatNextRun(now.AddHours(8), now, zone));
+        Assert.Equal("", CronText.FormatNextRun(now, now, zone));
+    }
+
+    [Fact]
+    public void CronPrompt_IsOneLineAndCut()
+    {
+        Assert.Equal("a b c", CronText.OneLine("  a\r\n b\t c "));
+        Assert.Equal("", CronText.OneLine(null));
+        string cut = CronText.OneLine(new string('x', CronText.MaxPromptLength + 5));
+        Assert.Equal(CronText.MaxPromptLength + 1, cut.Length);
+        Assert.EndsWith("\u2026", cut);
+    }
 }

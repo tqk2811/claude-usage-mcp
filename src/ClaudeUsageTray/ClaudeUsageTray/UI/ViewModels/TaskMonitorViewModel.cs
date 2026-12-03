@@ -50,7 +50,7 @@ public sealed class TaskMonitorViewModel : ObservableObject
         IReadOnlyList<ClaudeSession> sessions = _registry.GetSnapshot();
         Sessions.Clear();
         foreach (ClaudeSession session in sessions)
-            Sessions.Add(new SessionItem(session, now));
+            Sessions.Add(new SessionItem(session, now, _time.LocalTimeZone));
         IsEmpty = Sessions.Count == 0;
     }
 
@@ -59,5 +59,8 @@ public sealed class TaskMonitorViewModel : ObservableObject
         DateTimeOffset now = _time.GetUtcNow();
         foreach (SessionItem session in Sessions)
             session.Tick(now);
+        // A one-shot cron job that fired (or a recurring one past its lifetime) leaves without any hook: rebuild.
+        if (Sessions.Any(x => x.HasExpiredCron))
+            Reload();
     }
 }

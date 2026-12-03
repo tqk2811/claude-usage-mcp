@@ -314,4 +314,105 @@ public class TaskRegistryTests
         Assert.Equal(1, _registry.RemoveIdleSessions(_time.GetUtcNow() - TimeSpan.FromMinutes(30)));
         Assert.Empty(_registry.GetSnapshot());
     }
+
+    private static CronJob Cron(string id, DateTimeOffset next, bool? recurring = false, string schedule = "s") => new()
+    {
+        Id = id,
+        Schedule = schedule,
+        Prompt = "p-" + id,
+        Recurring = recurring,
+        NextFireAt = next,
+    };
+
+    private void CronCreated(CronJob job, string session = "s1")
+        => _registry.Apply(new HookEvent { Kind = HookEventKind.CronCreated, SessionId = session, Cron = job });
+
+    private void CronsListed(params CronJob[] jobs)
+        => _registry.Apply(new HookEvent { Kind = HookEventKind.CronsListed, SessionId = "s1", CronJobs = jobs });
+
+    private IReadOnlyList<CronJob> Crons(string session = "s1") => _registry.GetSnapshot().Single(x => x.SessionId == session).Crons;
+
+    [Fact]
+    public void CronCreate_AddsJobAndDeleteRemovesIt()
+    {
+        DateTimeOffset next = _time.GetUtcNow().AddHours(1);
+        CronCreated(Cron("a1", next));
+        Assert.Equal(["a1"], Crons().Select(x => x.Id));
+        Assert.Equal(_time.GetUtcNow(), Crons()[0].FirstSeenAt);
+
+        int before = _changes;
+        _registry.Apply(new HookEvent { Kind = HookEventKind.CronDeleted, SessionId = "s1", TaskId = "a1" });
+        Assert.Empty(Crons());
+        Assert.Equal(before + 1, _changes);
+    }
+
+    [Fact]
+    public void Crons_AreNotRunningTasks()
+    {
+        CronCreated(Cron("a1", _time.GetUtcNow().AddHours(1)));
+        ClaudeSession session = _registry.GetSnapshot().Single();
+        Assert.Empty(session.Tasks);
+        Assert.Equal(MainSessionState.Unknown, session.MainState);
+    }
+
+    [Fact]
+    public void CronList_ReplacesSessionJobsAndKeepsKnownRecurringFlagAndFirstSeen()
+    {
+        DateTimeOffset next = _time.GetUtcNow().AddHours(1);
+        CronCreated(Cron("a1", next, recurring: true));
+        CronCreated(Cron("b2", next));
+        CronCreated(Cron("x9", next), session: "s2");
+        DateTimeOffset firstSeen = _time.GetUtcNow();
+        _time.Advance(TimeSpan.FromMinutes(5));
+
+        CronsListed(Cron("a1", next.AddHours(1), recurring: null), Cron("c3", next));
+        Assert.Equal(["a1", "c3"], Crons().Select(x => x.Id).Order());
+        CronJob a1 = Crons().Single(x => x.Id == "a1");
+        Assert.True(a1.Recurring);
+        Assert.Equal(firstSeen, a1.FirstSeenAt);
+        Assert.Equal(next.AddHours(1), a1.NextFireAt);
+        Assert.Equal(["x9"], Crons("s2").Select(x => x.Id)); // other sessions untouched
+
+        int before = _changes;
+        CronsListed(Cron("a1", next.AddHours(1), recurring: null), Cron("c3", next));
+        Assert.Equal(before, _changes); // same list: no visible change
+    }
+
+    [Fact]
+    public void SessionEnd_DropsCrons()
+    {
+        CronCreated(Cron("a1", _time.GetUtcNow().AddHours(1)));
+        _registry.Apply(new HookEvent { Kind = HookEventKind.SessionEnded, SessionId = "s1" });
+        Assert.Empty(_registry.GetSnapshot());
+    }
+
+    [Fact]
+    public void OneShotCron_IsHiddenOnceNextRunPassed()
+    {
+        CronCreated(Cron("a1", _time.GetUtcNow().AddMinutes(10)));
+        _time.Advance(TimeSpan.FromMinutes(10));
+        Assert.Empty(Crons());
+    }
+
+    [Fact]
+    public void RecurringCron_StaysPastNextRunUntilLifetimeEnds()
+    {
+        CronCreated(Cron("a1", _time.GetUtcNow().AddMinutes(10), recurring: true));
+        _time.Advance(TimeSpan.FromDays(29));
+        Assert.Single(Crons());
+        _time.Advance(TimeSpan.FromDays(1));
+        Assert.Empty(Crons());
+    }
+
+    [Fact]
+    public void RemoveIdleSessions_KeepsSessionWithLiveCronAndPrunesDeadOnes()
+    {
+        CronCreated(Cron("a1", _time.GetUtcNow().AddHours(2)));
+        CronCreated(Cron("b2", _time.GetUtcNow().AddMinutes(1)), session: "s2");
+        _time.Advance(TimeSpan.FromMinutes(30));
+        int before = _changes;
+        Assert.Equal(1, _registry.RemoveIdleSessions(_time.GetUtcNow() - TimeSpan.FromMinutes(10)));
+        Assert.Equal(["s1"], _registry.GetSnapshot().Select(x => x.SessionId));
+        Assert.True(_changes > before);
+    }
 }

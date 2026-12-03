@@ -165,6 +165,45 @@ public sealed partial class HookEventParser
             }
             case "AskUserQuestion":
                 return baseEvent with { Kind = HookEventKind.UserAnswered };
+            case "CronCreate":
+            {
+                // Privacy: the cron prompt is read on purpose, the user chose to see it in the monitor (unlike the
+                // UserPromptSubmit prompt above, which stays unread).
+                CronJob? job = response is JsonObject obj ? ParseCronJob(obj, input) : null;
+                if (job is null)
+                {
+                    _log?.Warn("CronCreate call without a recognizable id, schedule or nextFireAt");
+                    return baseEvent;
+                }
+                return baseEvent with { Kind = HookEventKind.CronCreated, Cron = job };
+            }
+            case "CronDelete":
+            {
+                string? id = FirstNonEmpty(input.GetString("id"), (response as JsonObject).GetString("id"));
+                if (string.IsNullOrEmpty(id))
+                {
+                    _log?.Warn("CronDelete call without an id");
+                    return baseEvent;
+                }
+                return baseEvent with { Kind = HookEventKind.CronDeleted, TaskId = id };
+            }
+            case "CronList":
+            {
+                if ((response as JsonObject)?["jobs"] is not JsonArray jobs)
+                {
+                    _log?.Warn("CronList call without a jobs array");
+                    return baseEvent;
+                }
+                List<CronJob> list = [];
+                foreach (JsonNode? node in jobs)
+                {
+                    if (node is JsonObject jobObj && ParseCronJob(jobObj, null) is { } job)
+                        list.Add(job);
+                    else
+                        _log?.Warn("CronList entry without a recognizable id, schedule or nextFireAt, skipped");
+                }
+                return baseEvent with { Kind = HookEventKind.CronsListed, CronJobs = list };
+            }
             case "TaskStop":
             {
                 string? id = FirstNonEmpty(input.GetString("task_id"), input.GetString("shell_id"));
@@ -174,6 +213,36 @@ public sealed partial class HookEventParser
             default:
                 return baseEvent;
         }
+    }
+
+    /// <summary>
+    /// A cron job from a <c>CronCreate</c> answer (with its <paramref name="input"/>) or a <c>CronList</c> entry
+    /// (<paramref name="input"/> <c>null</c>); <c>null</c> when the id, the schedule or <c>nextFireAt</c> is missing.
+    /// </summary>
+    private static CronJob? ParseCronJob(JsonObject obj, JsonObject? input)
+    {
+        string? id = FirstNonEmpty(obj.GetString("id"));
+        string? schedule = FirstNonEmpty(obj.GetString("humanSchedule"), obj.GetString("cron"), input.GetString("cron"));
+        long? nextFireAt = obj.GetInt64("nextFireAt");
+        if (id is null || schedule is null || nextFireAt is null)
+            return null;
+        DateTimeOffset next;
+        try
+        {
+            next = DateTimeOffset.FromUnixTimeMilliseconds(nextFireAt.Value);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            return null;
+        }
+        return new CronJob
+        {
+            Id = id,
+            Schedule = schedule,
+            Prompt = FirstNonEmpty(obj.GetString("prompt"), input.GetString("prompt")),
+            Recurring = obj.GetBoolOrNull("recurring") ?? input.GetBoolOrNull("recurring"),
+            NextFireAt = next,
+        };
     }
 
     private static List<BackgroundTaskInfo> ParseBackgroundTasks(JsonArray tasks)

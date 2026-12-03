@@ -88,6 +88,8 @@ Starting with default settings.</value></data>
   <data name="TaskKindSubagent" xml:space="preserve"><value>Agent</value></data>
   <data name="TaskKindWorkflow" xml:space="preserve"><value>Workflow</value></data>
   <data name="TaskKindMonitor" xml:space="preserve"><value>Monitor</value></data>
+  <data name="TaskMonitorCrons" xml:space="preserve"><value>Cron</value></data>
+  <data name="TaskMonitorCronsTip" xml:space="preserve"><value>Scheduled prompts (CronCreate) of this session</value></data>
   <data name="TaskMonitorBackgroundOpacity" xml:space="preserve"><value>Task monitor background opacity</value></data>
   <data name="TaskMonitorTextOpacity" xml:space="preserve"><value>Task monitor text opacity</value></data>
   <data name="TaskMonitorBackgroundColor" xml:space="preserve"><value>Task monitor background color</value></data>

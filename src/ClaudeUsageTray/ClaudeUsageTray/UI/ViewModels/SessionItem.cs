@@ -14,7 +14,7 @@ public sealed class SessionItem : ObservableObject
     private readonly DateTimeOffset _mainStateSince;
     private string _mainElapsed = "";
 
-    public SessionItem(ClaudeSession session, DateTimeOffset now)
+    public SessionItem(ClaudeSession session, DateTimeOffset now, TimeZoneInfo zone)
     {
         Cwd = session.Cwd ?? "";
         string trimmed = Cwd.TrimEnd('\\', '/');
@@ -27,6 +27,8 @@ public sealed class SessionItem : ObservableObject
             : LocalizationManager.Instance[MainSessionStateText.ResourceKey(session.MainState)];
         _mainStateSince = session.MainStateSince;
         Tasks = session.Tasks.Select(x => new TaskItem(x, now)).ToList();
+        // Cron jobs are listed apart and never count as running work (no effect on MainText or colors).
+        Crons = session.Crons.Select(x => new CronItem(x, now, zone)).ToList();
         Tick(now);
     }
 
@@ -49,10 +51,19 @@ public sealed class SessionItem : ObservableObject
 
     public IReadOnlyList<TaskItem> Tasks { get; }
 
+    public IReadOnlyList<CronItem> Crons { get; }
+
+    public bool HasCrons => Crons.Count > 0;
+
+    /// <summary>Some cron row should disappear: the view model reloads.</summary>
+    public bool HasExpiredCron => Crons.Any(x => x.IsExpired);
+
     public void Tick(DateTimeOffset now)
     {
         MainElapsed = HasMainElapsed ? ElapsedFormatter.Format(now - _mainStateSince) : "";
         foreach (TaskItem task in Tasks)
             task.Tick(now);
+        foreach (CronItem cron in Crons)
+            cron.Tick(now);
     }
 }

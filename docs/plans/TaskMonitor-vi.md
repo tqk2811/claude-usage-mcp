@@ -188,3 +188,11 @@ nền bị `TaskStop`, một subagent nền.
   Giới hạn còn lại: lượt kết thúc vì lỗi API mà không có `Stop` vẫn hiện Đang chạy tới prompt kế tiếp (hoặc quá hạn 4 giờ).
 - Dọn phiên: phiên đang chạy không bị dọn theo mốc "không task, im 30 phút" mà chỉ theo `StaleSessionTimeout` (4 giờ);
   phiên đang chờ và không có task vẫn bị dọn sau 30 phút.
+
+## Cron job (CronCreate)
+
+- Matcher `PostToolUse` thêm `CronCreate|CronDelete|CronList`; installer so cấu hình đang có theo matcher nên máy đã cài bản cũ tự cập nhật ở lần bật kế.
+- `CronCreate` thêm/thay job (`id`, lịch `humanSchedule` hoặc biểu thức cron, `prompt`, `recurring`, `nextFireAt` Unix ms); `CronDelete` bỏ theo `id`; `CronList` là danh sách đầy đủ của phiên nên thay toàn bộ cron của phiên (thiếu `recurring` thì giữ giá trị đã biết). `SessionEnd` bỏ hết cron của phiên. Thiếu `id`/lịch/`nextFireAt` thì log Warn và bỏ qua.
+- Prompt của cron được đọc và hiển thị (một dòng, cắt ngắn) theo lựa chọn của user; prompt của `UserPromptSubmit` vẫn không đọc.
+- Cron không phải tác vụ đang chạy: không tính vào số task, không đổi trạng thái/màu dòng phiên chính; hiện thành nhóm "Cron" riêng dưới danh sách task. Phiên chỉ có cron vẫn được giữ (không bị dọn như phiên rảnh) nên cửa sổ tự ẩn vẫn hiện.
+- Giờ chạy kế chỉ lấy từ `nextFireAt`, không tự tính cron. Cron một lần: qua `nextFireAt` thì bỏ. Cron lặp (`recurring` true hoặc không rõ): vẫn hiện sau `nextFireAt` nhưng không hiện giờ chạy kế cũ, bỏ khi bị xoá, khi `CronList` không còn nó, hoặc sau 30 ngày kể từ lúc tray thấy lần đầu (Claude Code tự xoá cron lặp sau 30 ngày).

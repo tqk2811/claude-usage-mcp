@@ -109,24 +109,28 @@ public sealed class TaskRegistry
     }
 
     /// <summary>
-    /// Drops sessions with no task left, not running a main turn (nor awaiting the user's answer) and no activity since <paramref name="cutoff"/>, and
+    /// Forgets cron jobs no longer alive (<see cref="CronJob.IsAlive"/>), then drops sessions with no task or cron job left, not running a main turn (nor awaiting the user's answer) and no activity since <paramref name="cutoff"/>, and
     /// any session (tasks or a running turn) with no activity for <see cref="StaleSessionTimeout"/> (closed without
     /// <c>SessionEnd</c>).
     /// </summary>
     public int RemoveIdleSessions(DateTimeOffset cutoff)
     {
         int removed;
+        bool prunedCrons = false;
         lock (_lock)
         {
-            DateTimeOffset staleCutoff = _time.GetUtcNow() - StaleSessionTimeout;
+            DateTimeOffset now = _time.GetUtcNow();
+            DateTimeOffset staleCutoff = now - StaleSessionTimeout;
+            foreach (SessionState session in _sessions.Values)
+                prunedCrons |= session.PruneCrons(now);
             List<string> idle = _sessions.Values
-                .Where(x => x.LastActivity < (x.Tasks.Count == 0 && x.MainState is not (MainSessionState.Running or MainSessionState.AwaitingUser) ? cutoff : DateTimeOffset.MinValue) || x.LastActivity < staleCutoff)
+                .Where(x => x.LastActivity < (x.Tasks.Count == 0 && x.Crons.Count == 0 && x.MainState is not (MainSessionState.Running or MainSessionState.AwaitingUser) ? cutoff : DateTimeOffset.MinValue) || x.LastActivity < staleCutoff)
                 .Select(x => x.SessionId).ToList();
             foreach (string id in idle)
                 _sessions.Remove(id);
             removed = idle.Count;
         }
-        if (removed > 0)
+        if (removed > 0 || prunedCrons)
             Changed?.Invoke(this, EventArgs.Empty);
         return removed;
     }
@@ -146,8 +150,9 @@ public sealed class TaskRegistry
     /// <summary>Sessions ordered by first appearance, tasks oldest first.</summary>
     public IReadOnlyList<ClaudeSession> GetSnapshot()
     {
+        DateTimeOffset now = _time.GetUtcNow();
         lock (_lock)
-            return _sessions.Values.OrderBy(x => x.CreatedOrder).Select(x => x.ToSnapshot()).ToList();
+            return _sessions.Values.OrderBy(x => x.CreatedOrder).Select(x => x.ToSnapshot(now)).ToList();
     }
 
     private bool ApplyLocked(HookEvent e)
@@ -200,6 +205,16 @@ public sealed class TaskRegistry
                 break;
             case HookEventKind.AwaitingUser:
                 changed |= session.SetMainState(MainSessionState.AwaitingUser, now);
+                break;
+            case HookEventKind.CronCreated when e.Cron is not null:
+                session.PutCron(e.Cron, now);
+                changed = true;
+                break;
+            case HookEventKind.CronDeleted when e.TaskId is not null:
+                changed |= session.Crons.Remove(e.TaskId);
+                break;
+            case HookEventKind.CronsListed when e.CronJobs is not null:
+                changed |= session.SyncCrons(e.CronJobs, now);
                 break;
         }
         return changed;
@@ -271,7 +286,41 @@ public sealed class TaskRegistry
 
         public DateTimeOffset MainStateSince { get; private set; }
 
+        /// <summary>Cron jobs by ID, in the order they were added.</summary>
+        public Dictionary<string, CronJob> Crons { get; } = new(StringComparer.Ordinal);
+
         public bool RemoveTask(string id) => Tasks.RemoveAll(x => x.Id == id) > 0;
+
+        /// <summary>Adds or replaces a job, keeping when it was first seen and a recurring flag the new data lacks.</summary>
+        public void PutCron(CronJob job, DateTimeOffset now)
+        {
+            Crons.TryGetValue(job.Id, out CronJob? old);
+            Crons[job.Id] = job with
+            {
+                FirstSeenAt = old?.FirstSeenAt ?? now,
+                Recurring = job.Recurring ?? old?.Recurring,
+            };
+        }
+
+        /// <summary><c>CronList</c> is the full list of the session: jobs missing from it are gone.</summary>
+        public bool SyncCrons(IReadOnlyList<CronJob> jobs, DateTimeOffset now)
+        {
+            List<CronJob> before = Crons.Values.ToList();
+            HashSet<string> ids = jobs.Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
+            foreach (string gone in Crons.Keys.Where(x => !ids.Contains(x)).ToList())
+                Crons.Remove(gone);
+            foreach (CronJob job in jobs)
+                PutCron(job, now);
+            return !before.SequenceEqual(Crons.Values);
+        }
+
+        public bool PruneCrons(DateTimeOffset now)
+        {
+            List<string> dead = Crons.Values.Where(x => !x.IsAlive(now)).Select(x => x.Id).ToList();
+            foreach (string id in dead)
+                Crons.Remove(id);
+            return dead.Count > 0;
+        }
 
         /// <returns><c>true</c> when the state changed (the same state again keeps its start time).</returns>
         public bool SetMainState(MainSessionState state, DateTimeOffset since)
@@ -283,13 +332,14 @@ public sealed class TaskRegistry
             return true;
         }
 
-        public ClaudeSession ToSnapshot() => new()
+        public ClaudeSession ToSnapshot(DateTimeOffset now) => new()
         {
             SessionId = SessionId,
             Cwd = Cwd,
             TranscriptPath = TranscriptPath,
             LastActivity = LastActivity,
             Tasks = Tasks.ToList(),
+            Crons = Crons.Values.Where(x => x.IsAlive(now)).OrderBy(x => x.NextFireAt).ToList(),
             MainState = MainState,
             MainStateSince = MainStateSince,
         };

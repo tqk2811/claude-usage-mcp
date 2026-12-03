@@ -51,7 +51,7 @@ public sealed class ClaudeHookInstallerTests : IDisposable
         JsonObject hooks = (JsonObject)ReadSettings()["hooks"]!;
         Assert.Equal(["SessionEnd", "UserPromptSubmit", "SubagentStart", "SubagentStop", "Stop", "PreToolUse", "PermissionRequest", "PostToolUse"], hooks.Select(x => x.Key));
         JsonObject post = (JsonObject)hooks["PostToolUse"]![0]!;
-        Assert.Equal("Bash|PowerShell|Agent|Workflow|Monitor|TaskStop|AskUserQuestion", (string?)post["matcher"]);
+        Assert.Equal("Bash|PowerShell|Agent|Workflow|Monitor|TaskStop|AskUserQuestion|CronCreate|CronDelete|CronList", (string?)post["matcher"]);
         Assert.Equal("AskUserQuestion", (string?)hooks["PreToolUse"]![0]!["matcher"]);
         Assert.False(((JsonObject)hooks["PermissionRequest"]![0]!).ContainsKey("matcher"));
         JsonObject hook = (JsonObject)post["hooks"]![0]!;
@@ -109,7 +109,7 @@ public sealed class ClaudeHookInstallerTests : IDisposable
         Assert.True(_installer.Install(Url));
         JsonObject hooks = (JsonObject)ReadSettings()["hooks"]!;
         Assert.All(hooks, x => Assert.Single((JsonArray)x.Value!));
-        Assert.Equal("Bash|PowerShell|Agent|Workflow|Monitor|TaskStop|AskUserQuestion", (string?)hooks["PostToolUse"]![0]!["matcher"]);
+        Assert.Equal("Bash|PowerShell|Agent|Workflow|Monitor|TaskStop|AskUserQuestion|CronCreate|CronDelete|CronList", (string?)hooks["PostToolUse"]![0]!["matcher"]);
         Assert.True(hooks.ContainsKey("PreToolUse"));
         Assert.True(hooks.ContainsKey("PermissionRequest"));
         Assert.False(_installer.Install(Url));

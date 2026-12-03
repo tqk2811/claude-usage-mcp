@@ -36,4 +36,13 @@ public enum HookEventKind
     UserAnswered,
 
     SessionEnded,
+
+    /// <summary><c>PostToolUse</c> of <c>CronCreate</c>: <see cref="Models.HookEvent.Cron"/> was scheduled (or rescheduled) in the session.</summary>
+    CronCreated,
+
+    /// <summary><c>PostToolUse</c> of <c>CronDelete</c>: the cron job <see cref="Models.HookEvent.TaskId"/> is gone.</summary>
+    CronDeleted,
+
+    /// <summary><c>PostToolUse</c> of <c>CronList</c>: <see cref="Models.HookEvent.CronJobs"/> is the full list of the session.</summary>
+    CronsListed,
 }

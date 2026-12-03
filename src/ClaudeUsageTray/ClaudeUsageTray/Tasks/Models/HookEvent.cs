@@ -25,4 +25,10 @@ public sealed record HookEvent
 
     /// <summary>Set for <see cref="HookEventKind.Stop"/>: every background task still running; <c>null</c> when not reported.</summary>
     public IReadOnlyList<BackgroundTaskInfo>? BackgroundTasks { get; init; }
+
+    /// <summary>Set for <see cref="HookEventKind.CronCreated"/>.</summary>
+    public CronJob? Cron { get; init; }
+
+    /// <summary>Set for <see cref="HookEventKind.CronsListed"/>: every cron job of the session.</summary>
+    public IReadOnlyList<CronJob>? CronJobs { get; init; }
 }

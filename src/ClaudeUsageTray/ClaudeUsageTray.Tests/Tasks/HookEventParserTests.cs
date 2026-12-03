@@ -166,4 +166,76 @@ public class HookEventParserTests
     [Fact]
     public void PostToolUseAskUserQuestion_IsUserAnswered()
         => Assert.Equal(HookEventKind.UserAnswered, Parse("""{"session_id":"s","hook_event_name":"PostToolUse","tool_name":"AskUserQuestion","tool_input":{},"tool_response":{"answers":{}}}""")!.Kind);
+
+    private const string CronHead = """{"session_id":"s1","hook_event_name":"PostToolUse",""";
+
+    [Fact]
+    public void CronCreate_IsCronCreatedWithScheduleNextRunAndPrompt()
+    {
+        HookEvent e = Parse(CronHead + """
+            "tool_name":"CronCreate","tool_input":{"cron":"17 3 1 1 *","prompt":"check build","recurring":false},
+            "tool_response":{"id":"6243a8ad","humanSchedule":"Jan 1 at 3:17","recurring":false,"durable":false,"nextFireAt":1798748220000}}
+            """)!;
+        Assert.Equal(HookEventKind.CronCreated, e.Kind);
+        CronJob job = e.Cron!;
+        Assert.Equal("6243a8ad", job.Id);
+        Assert.Equal("Jan 1 at 3:17", job.Schedule);
+        Assert.Equal("check build", job.Prompt);
+        Assert.False(job.Recurring);
+        Assert.Equal(DateTimeOffset.FromUnixTimeMilliseconds(1798748220000), job.NextFireAt);
+    }
+
+    [Fact]
+    public void CronCreate_FallsBackToCronExpressionAndInputRecurring()
+    {
+        HookEvent e = Parse(CronHead + """
+            "tool_name":"CronCreate","tool_input":{"cron":"*/5 * * * *","prompt":"p"},
+            "tool_response":{"id":"a1","nextFireAt":1798748220000}}
+            """)!;
+        Assert.Equal("*/5 * * * *", e.Cron!.Schedule);
+        Assert.Null(e.Cron.Recurring);
+        Assert.True(e.Cron.IsRecurring);
+    }
+
+    [Theory]
+    [InlineData("""{"humanSchedule":"x","nextFireAt":1}""")]
+    [InlineData("""{"id":"a1","humanSchedule":"x"}""")]
+    [InlineData("""{"id":"a1","humanSchedule":"x","nextFireAt":"soon"}""")]
+    [InlineData("\"text\"")]
+    public void CronCreate_WithoutIdOrNextRun_IsOnlyActivity(string response)
+    {
+        HookEvent e = Parse(CronHead + "\"tool_name\":\"CronCreate\",\"tool_input\":{},\"tool_response\":" + response + "}")!;
+        Assert.Equal(HookEventKind.Activity, e.Kind);
+    }
+
+    [Fact]
+    public void CronDelete_TakesIdFromInputOrResponse()
+    {
+        Assert.Equal("a1", Parse(CronHead + """ "tool_name":"CronDelete","tool_input":{"id":"a1"},"tool_response":{}}""")!.TaskId);
+        HookEvent e = Parse(CronHead + """ "tool_name":"CronDelete","tool_input":{},"tool_response":{"id":"b2"}}""")!;
+        Assert.Equal(HookEventKind.CronDeleted, e.Kind);
+        Assert.Equal("b2", e.TaskId);
+        Assert.Equal(HookEventKind.Activity, Parse(CronHead + """ "tool_name":"CronDelete","tool_input":{},"tool_response":{}}""")!.Kind);
+    }
+
+    [Fact]
+    public void CronList_ListsValidJobsAndSkipsBrokenOnes()
+    {
+        HookEvent e = Parse(CronHead + """
+            "tool_name":"CronList","tool_input":{},"tool_response":{"jobs":[
+              {"id":"a1","cron":"17 3 1 1 *","humanSchedule":"daily","prompt":"p1","durable":false,"nextFireAt":1798748220000},
+              {"id":"b2","cron":"* * * * *","prompt":"p2"},
+              {"id":"c3","cron":"0 * * * *","recurring":false,"nextFireAt":1798748220000}]}}
+            """)!;
+        Assert.Equal(HookEventKind.CronsListed, e.Kind);
+        Assert.Equal(["a1", "c3"], e.CronJobs!.Select(x => x.Id));
+        Assert.Equal("daily", e.CronJobs[0].Schedule);
+        Assert.Null(e.CronJobs[0].Recurring);
+        Assert.Equal("0 * * * *", e.CronJobs[1].Schedule);
+        Assert.False(e.CronJobs[1].Recurring);
+    }
+
+    [Fact]
+    public void CronList_WithoutJobs_IsOnlyActivity()
+        => Assert.Equal(HookEventKind.Activity, Parse(CronHead + """ "tool_name":"CronList","tool_input":{},"tool_response":{}}""")!.Kind);
 }

@@ -16,6 +16,9 @@ public sealed record ClaudeSession
 
     public required IReadOnlyList<RunningTask> Tasks { get; init; }
 
+    /// <summary>Cron jobs still alive (<see cref="CronJob.IsAlive"/>), by next run. Not tasks: they never count as running work.</summary>
+    public IReadOnlyList<CronJob> Crons { get; init; } = [];
+
     public MainSessionState MainState { get; init; }
 
     /// <summary>When <see cref="MainState"/> last changed; meaningless while <see cref="MainSessionState.Unknown"/>.</summary>

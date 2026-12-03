@@ -123,6 +123,40 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+                                <!-- Cron jobs: listed apart from the tasks, never counted as running work. -->
+                                <StackPanel Margin="8,2,0,0">
+                                    <StackPanel.Style>
+                                        <Style TargetType="StackPanel">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasCrons}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </StackPanel.Style>
+                                    <TextBlock Text="{loc:Tr TaskMonitorCrons}" ToolTip="{loc:Tr TaskMonitorCronsTip}" FontSize="11"
+                                               Foreground="{DynamicResource TmSecondary}" />
+                                    <ItemsControl ItemsSource="{Binding Crons}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="0,2,0,2">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding Schedule}" ToolTip="{Binding Schedule}" MaxWidth="120" Margin="0,0,6,0"
+                                                               Foreground="{DynamicResource TmSecondary}" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Prompt}" ToolTip="{Binding Prompt}"
+                                                               Foreground="{DynamicResource TmForeground}" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Grid.Column="2" Text="{Binding NextRun}" Margin="8,0,0,0"
+                                                               Foreground="{DynamicResource TmSecondary}" FontFamily="Consolas" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
                             </StackPanel>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>

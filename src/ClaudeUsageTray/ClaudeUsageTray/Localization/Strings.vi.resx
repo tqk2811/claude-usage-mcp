@@ -88,6 +88,8 @@ Dùng cài đặt mặc định.</value></data>
   <data name="TaskKindSubagent" xml:space="preserve"><value>Agent</value></data>
   <data name="TaskKindWorkflow" xml:space="preserve"><value>Workflow</value></data>
   <data name="TaskKindMonitor" xml:space="preserve"><value>Monitor</value></data>
+  <data name="TaskMonitorCrons" xml:space="preserve"><value>Lịch cron</value></data>
+  <data name="TaskMonitorCronsTip" xml:space="preserve"><value>Các prompt hẹn giờ (CronCreate) của phiên này</value></data>
   <data name="TaskMonitorBackgroundOpacity" xml:space="preserve"><value>Độ mờ nền của bảng theo dõi task</value></data>
   <data name="TaskMonitorTextOpacity" xml:space="preserve"><value>Độ mờ chữ của bảng theo dõi task</value></data>
   <data name="TaskMonitorBackgroundColor" xml:space="preserve"><value>Màu nền của bảng theo dõi task</value></data>
