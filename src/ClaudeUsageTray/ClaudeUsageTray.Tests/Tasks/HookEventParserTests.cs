@@ -185,6 +185,18 @@ public class HookEventParserTests
         Assert.Equal(DateTimeOffset.FromUnixTimeMilliseconds(1798748220000), job.NextFireAt);
     }
 
+    /// <summary>Claude Code adds a random jitter to the run time, so <c>nextFireAt</c> can carry a fraction of a millisecond.</summary>
+    [Fact]
+    public void CronCreate_AcceptsFractionalNextFireAt()
+    {
+        HookEvent e = Parse(CronHead + """
+            "tool_name":"CronCreate","tool_input":{"cron":"*/7 * * * *","prompt":"p"},
+            "tool_response":{"id":"23db78e4","humanSchedule":"Every 7 minutes","recurring":true,"durable":false,"nextFireAt":1798748220000.75,"maxAgeMs":2592000000}}
+            """)!;
+        Assert.Equal(HookEventKind.CronCreated, e.Kind);
+        Assert.Equal(DateTimeOffset.FromUnixTimeMilliseconds(1798748220000), e.Cron!.NextFireAt);
+    }
+
     [Fact]
     public void CronCreate_FallsBackToCronExpressionAndInputRecurring()
     {

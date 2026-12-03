@@ -172,7 +172,7 @@ public sealed partial class HookEventParser
                 CronJob? job = response is JsonObject obj ? ParseCronJob(obj, input) : null;
                 if (job is null)
                 {
-                    _log?.Warn("CronCreate call without a recognizable id, schedule or nextFireAt");
+                    _log?.Warn($"CronCreate call without a recognizable id, schedule or nextFireAt; tool_response shape: {DescribeShape(response)}");
                     return baseEvent;
                 }
                 return baseEvent with { Kind = HookEventKind.CronCreated, Cron = job };
@@ -200,7 +200,7 @@ public sealed partial class HookEventParser
                     if (node is JsonObject jobObj && ParseCronJob(jobObj, null) is { } job)
                         list.Add(job);
                     else
-                        _log?.Warn("CronList entry without a recognizable id, schedule or nextFireAt, skipped");
+                        _log?.Warn($"CronList entry without a recognizable id, schedule or nextFireAt, skipped; shape: {DescribeShape(node)}");
                 }
                 return baseEvent with { Kind = HookEventKind.CronsListed, CronJobs = list };
             }
@@ -216,6 +216,19 @@ public sealed partial class HookEventParser
     }
 
     /// <summary>
+    /// Structure of an unrecognized payload for the log: property names and value kinds only, never the values
+    /// (they may hold the prompt).
+    /// </summary>
+    private static string DescribeShape(JsonNode? node, int depth = 0) => node switch
+    {
+        null => "null",
+        JsonObject obj when depth < 2 => "{" + string.Join(", ", obj.Select(x => $"{x.Key}: {DescribeShape(x.Value, depth + 1)}")) + "}",
+        JsonObject => "{...}",
+        JsonArray array => $"array[{array.Count}]",
+        _ => node.GetValueKind().ToString(),
+    };
+
+    /// <summary>
     /// A cron job from a <c>CronCreate</c> answer (with its <paramref name="input"/>) or a <c>CronList</c> entry
     /// (<paramref name="input"/> <c>null</c>); <c>null</c> when the id, the schedule or <c>nextFireAt</c> is missing.
     /// </summary>
@@ -223,7 +236,11 @@ public sealed partial class HookEventParser
     {
         string? id = FirstNonEmpty(obj.GetString("id"));
         string? schedule = FirstNonEmpty(obj.GetString("humanSchedule"), obj.GetString("cron"), input.GetString("cron"));
-        long? nextFireAt = obj.GetInt64("nextFireAt");
+        // Claude Code adds a random jitter to the run time, so the milliseconds may carry a fraction: drop it.
+        long? nextFireAt = obj["nextFireAt"] is JsonValue fireValue && fireValue.TryGetValue(out double fireMs)
+            && double.IsFinite(fireMs) && fireMs is >= long.MinValue and <= long.MaxValue
+            ? (long)Math.Floor(fireMs)
+            : null;
         if (id is null || schedule is null || nextFireAt is null)
             return null;
         DateTimeOffset next;
