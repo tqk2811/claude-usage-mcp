@@ -228,7 +228,7 @@ public sealed class TaskMonitorController : IDisposable
     {
         if (_window is not { } window)
             return;
-        double left = window.Left, top = window.Top, width = window.Width, height = window.Height;
+        double left = window.Left, top = window.Top, width = window.UserWidth, height = window.UserHeight;
         try
         {
             _config.Update(c => c with { TaskMonitorLeft = left, TaskMonitorTop = top, TaskMonitorWidth = width, TaskMonitorHeight = height });
