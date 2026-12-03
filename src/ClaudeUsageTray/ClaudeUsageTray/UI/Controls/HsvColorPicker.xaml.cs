@@ -14,6 +14,10 @@ public partial class HsvColorPicker : UserControl
         nameof(SelectedColor), typeof(Color), typeof(HsvColorPicker),
         new FrameworkPropertyMetadata(Colors.Red, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, OnSelectedColorChanged));
 
+    public static readonly DependencyProperty ShowHexProperty = DependencyProperty.Register(
+        nameof(ShowHex), typeof(bool), typeof(HsvColorPicker),
+        new FrameworkPropertyMetadata(true, (d, e) => ((HsvColorPicker)d).HexRow.Visibility = (bool)e.NewValue ? Visibility.Visible : Visibility.Collapsed));
+
     public static readonly RoutedEvent ColorChangedEvent = EventManager.RegisterRoutedEvent(
         nameof(ColorChanged), RoutingStrategy.Bubble, typeof(RoutedEventHandler), typeof(HsvColorPicker));
 
@@ -33,6 +37,13 @@ public partial class HsvColorPicker : UserControl
     {
         get => (Color)GetValue(SelectedColorProperty);
         set => SetValue(SelectedColorProperty, value);
+    }
+
+    /// <summary>Shows the swatch + hex row under the hue bar; hide it when the host already has a hex box.</summary>
+    public bool ShowHex
+    {
+        get => (bool)GetValue(ShowHexProperty);
+        set => SetValue(ShowHexProperty, value);
     }
 
     /// <summary>Raised when the color changes, whether by the user or by setting <see cref="SelectedColor"/>.</summary>

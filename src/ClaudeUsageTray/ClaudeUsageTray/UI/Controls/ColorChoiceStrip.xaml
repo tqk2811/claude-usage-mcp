@@ -4,6 +4,13 @@
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              xmlns:loc="clr-namespace:ClaudeUsageTray.Localization"
              xmlns:controls="clr-namespace:ClaudeUsageTray.UI.Controls">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="PickerPopupResources.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
     <!-- Strip that hangs under a settings card: preset swatches, the picker popup and the #RRGGBB box. -->
     <Border Padding="56,10,16,10" CornerRadius="0,0,4,4"
             Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
@@ -45,11 +52,7 @@
                 </ToggleButton>
                 <Popup x:Name="PickerPopup" PlacementTarget="{Binding ElementName=PickerButton}" Placement="Bottom" StaysOpen="False"
                        AllowsTransparency="True" IsOpen="{Binding IsChecked, ElementName=PickerButton, Mode=TwoWay}" Closed="OnPickerPopupClosed">
-                    <Border Padding="12" CornerRadius="8" BorderThickness="1" Margin="8,4,8,12"
-                            Background="{DynamicResource ApplicationBackgroundBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
-                        <Border.Effect>
-                            <DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.35" Color="Black" />
-                        </Border.Effect>
+                    <Border Style="{StaticResource PickerPopupCard}">
                         <controls:HsvColorPicker x:Name="Picker" />
                     </Border>
                 </Popup>
