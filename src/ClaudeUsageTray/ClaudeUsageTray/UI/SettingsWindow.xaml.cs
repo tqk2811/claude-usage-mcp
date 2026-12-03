@@ -32,6 +32,9 @@ public partial class SettingsWindow : FluentWindow
     private readonly McpHttpServer _mcpServer;
     private readonly ThemeController _theme;
     private bool _loading;
+    private bool _syncingPicker;
+    private string? _pendingPickerColor;
+    private readonly System.Windows.Threading.DispatcherTimer _pickerTimer = new() { Interval = TimeSpan.FromMilliseconds(150) };
     /// <summary>Preset task monitor card colors (name for the tooltip is the hex itself).</summary>
     private static readonly string[] _colorPresets =
     {
@@ -52,6 +55,8 @@ public partial class SettingsWindow : FluentWindow
         _theme = new ThemeController(this);
         InitializeComponent();
         BuildColorSwatches();
+        _pickerTimer.Tick += (_, _) => FlushPickerColor();
+        ColorPickerControl.ColorChanged += OnPickerColorChanged;
 
         _loading = true;
         SessionPanel.Bind(config, UsageIconKind.Session, "SessionIconHeader");
@@ -106,6 +111,7 @@ public partial class SettingsWindow : FluentWindow
     protected override void OnClosed(EventArgs e)
     {
         _closed = true;
+        _pickerTimer.Stop();
         _controller.Updated -= OnUsageUpdated;
         LocalizationManager.Instance.CultureChanged -= OnCultureChanged;
         _mcpServer.StateChanged -= OnMcpServerStateChanged;
@@ -337,7 +343,43 @@ public partial class SettingsWindow : FluentWindow
         // Saving any other setting re-runs this; do not wipe a color the user is still typing.
         if (!CustomColorBox.IsKeyboardFocusWithin)
             CustomColorBox.Text = color;
+        if (UI.Helpers.TaskMonitorColors.TryParse(color, out byte r, out byte g, out byte b))
+        {
+            System.Windows.Media.Color value = System.Windows.Media.Color.FromRgb(r, g, b);
+            PickerButton.Background = new System.Windows.Media.SolidColorBrush(value);
+            // While the popup is open the picker is the source of the change; writing it back would fight the user's drag.
+            if (!PickerPopup.IsOpen)
+            {
+                _syncingPicker = true;
+                ColorPickerControl.SelectedColor = value;
+                _syncingPicker = false;
+            }
+        }
     }
+
+    /// <summary>Live preview while the picker is dragged: save after a short pause so the config file is not written on every mouse move.</summary>
+    private void OnPickerColorChanged(object sender, RoutedEventArgs e)
+    {
+        if (_syncingPicker || _loading || !IsInitialized)
+            return;
+        System.Windows.Media.Color c = ColorPickerControl.SelectedColor;
+        _pendingPickerColor = string.Create(CultureInfo.InvariantCulture, $"#{c.R:X2}{c.G:X2}{c.B:X2}");
+        PickerButton.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(c.R, c.G, c.B));
+        _pickerTimer.Stop();
+        _pickerTimer.Start();
+    }
+
+    private void FlushPickerColor()
+    {
+        _pickerTimer.Stop();
+        string? color = _pendingPickerColor;
+        _pendingPickerColor = null;
+        if (color is not null && color != _config.Current.TaskMonitorBackgroundColor)
+            SaveBackgroundColor(color);
+    }
+
+    /// <summary>Closing the popup commits the last picked color at once.</summary>
+    private void OnPickerPopupClosed(object? sender, EventArgs e) => FlushPickerColor();
 
     private void OnBackgroundModeChanged(object sender, SelectionChangedEventArgs e)
     {

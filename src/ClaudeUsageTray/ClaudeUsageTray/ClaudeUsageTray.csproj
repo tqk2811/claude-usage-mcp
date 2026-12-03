@@ -36,6 +36,7 @@
 	<ItemGroup>
 		<!-- Windows 11 Settings look for the settings window; its dictionaries are merged only while it is open. -->
 		<PackageReference Include="WPF-UI" Version="4.3.0" />
+		<PackageReference Include="PixiEditor.ColorPicker" Version="3.4.2.3" />
 	</ItemGroup>
 
 	<!--
