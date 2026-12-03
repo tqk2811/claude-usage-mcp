@@ -12,6 +12,7 @@ using ClaudeUsageTray.Tray;
 using ClaudeUsageTray.Tray.Enums;
 using ClaudeUsageTray.Usage;
 using Wpf.Ui.Controls;
+using Button = System.Windows.Controls.Button;
 using MessageBox = System.Windows.MessageBox;
 using MessageBoxButton = System.Windows.MessageBoxButton;
 using MessageBoxImage = System.Windows.MessageBoxImage;
@@ -31,6 +32,13 @@ public partial class SettingsWindow : FluentWindow
     private readonly McpHttpServer _mcpServer;
     private readonly ThemeController _theme;
     private bool _loading;
+    /// <summary>Preset task monitor card colors (name for the tooltip is the hex itself).</summary>
+    private static readonly string[] _colorPresets =
+    {
+        "#202020", "#0B0B0B", "#1B2A4A", "#1F3D2B", "#3B2A5A", "#5A1F24",
+        "#FFFFFF", "#D9D9D9", "#FFF4B8", "#CFE8FF",
+    };
+
     private bool _closed;
 
     public SettingsWindow(AppConfig config, UsageTrayController controller, AutoStartManager autoStart, ClaudeCliRegistrar registrar,
@@ -43,6 +51,7 @@ public partial class SettingsWindow : FluentWindow
         _mcpServer = mcpServer;
         _theme = new ThemeController(this);
         InitializeComponent();
+        BuildColorSwatches();
 
         _loading = true;
         SessionPanel.Bind(config, UsageIconKind.Session, "SessionIconHeader");
@@ -122,6 +131,7 @@ public partial class SettingsWindow : FluentWindow
         BackgroundOpacityText.Text = data.TaskMonitorBackgroundOpacity.ToString("P0");
         TextOpacitySlider.Value = data.TaskMonitorTextOpacity;
         TextOpacityText.Text = data.TaskMonitorTextOpacity.ToString("P0");
+        ShowBackgroundColor(data);
         ClickThroughBox.IsChecked = data.TaskMonitorClickThrough;
         AutoHideBox.IsChecked = data.TaskMonitorAutoHide;
         _loading = wasLoading;
@@ -291,6 +301,89 @@ public partial class SettingsWindow : FluentWindow
         double value = Math.Round(e.NewValue, 2);
         TextOpacityText.Text = value.ToString("P0");
         TrySave(c => c with { TaskMonitorTextOpacity = value });
+    }
+
+    private void BuildColorSwatches()
+    {
+        foreach (string hex in _colorPresets)
+        {
+            Button swatch = new()
+            {
+                Style = (Style)ColorSwatchPanel.FindResource("SwatchStyle"),
+                Background = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex)),
+                Tag = hex,
+                ToolTip = hex,
+            };
+            swatch.Click += OnColorSwatchClick;
+            ColorSwatchPanel.Children.Add(swatch);
+        }
+    }
+
+    /// <summary>Marks the stored preset (accent border), shows the stored color in the box, and enables the color controls only in Custom mode.</summary>
+    private void ShowBackgroundColor(Config.Models.ConfigData data)
+    {
+        string color = data.TaskMonitorBackgroundColor;
+        foreach (Button swatch in ColorSwatchPanel.Children.OfType<Button>())
+        {
+            bool selected = string.Equals((string)swatch.Tag, color, StringComparison.OrdinalIgnoreCase);
+            swatch.BorderThickness = new Thickness(selected ? 3 : 1);
+            swatch.BorderBrush = selected
+                ? (System.Windows.Media.Brush)FindResource("SystemAccentColorPrimaryBrush")
+                : (System.Windows.Media.Brush)FindResource("ControlStrokeColorDefaultBrush");
+        }
+        bool custom = data.TaskMonitorBackgroundMode == TaskMonitorBackgroundMode.Custom;
+        ModeThemeRadio.IsChecked = !custom;
+        ModeCustomRadio.IsChecked = custom;
+        CustomColorPanel.IsEnabled = custom;
+        // Saving any other setting re-runs this; do not wipe a color the user is still typing.
+        if (!CustomColorBox.IsKeyboardFocusWithin)
+            CustomColorBox.Text = color;
+    }
+
+    private void OnBackgroundModeClick(object sender, RoutedEventArgs e)
+    {
+        if (_loading || !IsInitialized)
+            return;
+        TaskMonitorBackgroundMode mode = ModeCustomRadio.IsChecked == true ? TaskMonitorBackgroundMode.Custom : TaskMonitorBackgroundMode.Theme;
+        TrySave(c => c with { TaskMonitorBackgroundMode = mode });
+        ShowBackgroundColor(_config.Current);
+    }
+
+    private void OnColorSwatchClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string hex })
+            SaveBackgroundColor(hex);
+    }
+
+    private void OnCustomColorKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.Enter)
+            ApplyCustomColor();
+    }
+
+    private void OnCustomColorLostFocus(object sender, RoutedEventArgs e) => ApplyCustomColor();
+
+    /// <summary>Saves a valid #RRGGBB; anything else (including empty) saves nothing and the box goes back to the stored value.</summary>
+    private void ApplyCustomColor()
+    {
+        if (_loading || !IsInitialized)
+            return;
+        string? color = UI.Helpers.TaskMonitorColors.Normalize(CustomColorBox.Text);
+        if (color is null)
+        {
+            CustomColorBox.Text = _config.Current.TaskMonitorBackgroundColor;
+            return;
+        }
+        if (color != _config.Current.TaskMonitorBackgroundColor)
+            SaveBackgroundColor(color);
+    }
+
+    private void SaveBackgroundColor(string color)
+    {
+        if (_loading || !IsInitialized)
+            return;
+        TrySave(c => c with { TaskMonitorBackgroundColor = color });
+        ShowBackgroundColor(_config.Current);
     }
 
     private void OnClickThroughClick(object sender, RoutedEventArgs e)

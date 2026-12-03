@@ -90,6 +90,10 @@ Dùng cài đặt mặc định.</value></data>
   <data name="TaskKindMonitor" xml:space="preserve"><value>Monitor</value></data>
   <data name="TaskMonitorBackgroundOpacity" xml:space="preserve"><value>Độ mờ nền của bảng theo dõi task</value></data>
   <data name="TaskMonitorTextOpacity" xml:space="preserve"><value>Độ mờ chữ của bảng theo dõi task</value></data>
+  <data name="TaskMonitorBackgroundColor" xml:space="preserve"><value>Màu nền của bảng theo dõi task</value></data>
+  <data name="TaskMonitorBackgroundModeTheme" xml:space="preserve"><value>Tự động theo theme</value></data>
+  <data name="TaskMonitorBackgroundModeCustom" xml:space="preserve"><value>Tuỳ chỉnh</value></data>
+  <data name="TaskMonitorCustomColorTip" xml:space="preserve"><value>Màu tùy chọn (#RRGGBB)</value></data>
   <data name="TaskMonitorClickThrough" xml:space="preserve"><value>Bấm xuyên qua bảng theo dõi task</value></data>
   <data name="TaskMonitorClickThroughNote" xml:space="preserve"><value>Chuột bấm xuyên xuống cửa sổ bên dưới. Khi bật thì không kéo được bảng.</value></data>
   <data name="TaskMonitorAutoHide" xml:space="preserve"><value>Tự ẩn bảng theo dõi task khi không có phiên nào</value></data>

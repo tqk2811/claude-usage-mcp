@@ -42,6 +42,7 @@ public partial class TaskMonitorWindow : Window
     private ThemeMode _theme;
     private bool _dark;
     private double _backgroundOpacity = ConfigData.DefaultTaskMonitorBackgroundOpacity;
+    private string? _backgroundColor;
     private bool _clickThrough;
     private bool _closingForGood;
     /// <summary>Top-left corner of the user's own last placement, in device pixels (stable across DPI); automatic relocations never change it.</summary>
@@ -59,14 +60,14 @@ public partial class TaskMonitorWindow : Window
     private bool _keyboardMovePending;
 
     public TaskMonitorWindow(TaskMonitorViewModel viewModel, ThemeMode theme, double? left, double? top, double? width, double? height,
-        double backgroundOpacity, double textOpacity, bool clickThrough)
+        double backgroundOpacity, double textOpacity, bool clickThrough, string? backgroundColor)
     {
         _viewModel = viewModel;
         InitializeComponent();
         ApplySize(width, height);
         DataContext = viewModel;
         ApplyTheme(theme);
-        ApplyOverlay(backgroundOpacity, textOpacity, clickThrough);
+        ApplyOverlay(backgroundOpacity, textOpacity, clickThrough, backgroundColor);
         PlaceAt(left, top);
 
         _ticker = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => _viewModel.Tick(), Dispatcher);
@@ -103,10 +104,12 @@ public partial class TaskMonitorWindow : Window
 
     /// <summary>
     /// Sets the opacity of the card (background and border brushes) and of the text (content), and whether mouse clicks pass through the window.
+    /// <paramref name="backgroundColor"/> is a custom <c>#RRGGBB</c> card color (text colors follow its luminance); <c>null</c> = follow the theme.
     /// The window itself stays fully opaque so the text is not dimmed by the background setting.
     /// </summary>
-    public void ApplyOverlay(double backgroundOpacity, double textOpacity, bool clickThrough)
+    public void ApplyOverlay(double backgroundOpacity, double textOpacity, bool clickThrough, string? backgroundColor)
     {
+        _backgroundColor = TaskMonitorColors.Normalize(backgroundColor);
         _backgroundOpacity = Math.Clamp(backgroundOpacity, ConfigData.MinTaskMonitorBackgroundOpacity, ConfigData.MaxTaskMonitorBackgroundOpacity);
         ContentRoot.Opacity = Math.Clamp(textOpacity, ConfigData.MinTaskMonitorTextOpacity, ConfigData.MaxTaskMonitorTextOpacity);
         ApplyBrushes();
@@ -434,12 +437,22 @@ public partial class TaskMonitorWindow : Window
         // Never fully 0: with AllowsTransparency a pixel of alpha 0 is not hit-testable, so the window could no longer
         // be dragged, resized or hovered. 1/255 is invisible but still counts as a hit.
         double cardOpacity = Math.Max(_backgroundOpacity, 1.0 / 255);
-        SetBrush("TmBackground", _dark ? "#202020" : "#F3F3F3", cardOpacity);
-        SetBrush("TmBorder", _dark ? "#3A3A3A" : "#D0D0D0", cardOpacity);
-        SetBrush("TmForeground", _dark ? "#FFFFFF" : "#1B1B1B");
-        SetBrush("TmSecondary", _dark ? "#C5C5C5" : "#5F5F5F");
-        SetBrush("TmAccent", _dark ? "#4CC2FF" : "#0067C0");
-        SetBrush("TmAttention", _dark ? "#FCE100" : "#9D5D00");
+        bool dark = _dark;
+        string background = dark ? "#202020" : "#F3F3F3";
+        string border = dark ? "#3A3A3A" : "#D0D0D0";
+        if (TaskMonitorColors.TryParse(_backgroundColor, out byte r, out byte g, out byte b))
+        {
+            // Custom card color: the text palette follows its luminance, not the theme.
+            dark = TaskMonitorColors.IsDark(r, g, b);
+            background = _backgroundColor!;
+            border = TaskMonitorColors.BorderFor(r, g, b);
+        }
+        SetBrush("TmBackground", background, cardOpacity);
+        SetBrush("TmBorder", border, cardOpacity);
+        SetBrush("TmForeground", dark ? "#FFFFFF" : "#1B1B1B");
+        SetBrush("TmSecondary", dark ? "#C5C5C5" : "#5F5F5F");
+        SetBrush("TmAccent", dark ? "#4CC2FF" : "#0067C0");
+        SetBrush("TmAttention", dark ? "#FCE100" : "#9D5D00");
     }
 
     private void SetBrush(string key, string color, double opacity = 1.0)

@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Threading;
 using ClaudeUsageTray.Config;
+using ClaudeUsageTray.Config.Enums;
 using ClaudeUsageTray.Config.Models;
 using ClaudeUsageTray.Diagnostics;
 using ClaudeUsageTray.Hooks;
@@ -152,7 +153,7 @@ public sealed class TaskMonitorController : IDisposable
             else
             {
                 _window?.ApplyTheme(config.Theme);
-                _window?.ApplyOverlay(config.TaskMonitorBackgroundOpacity, config.TaskMonitorTextOpacity, config.TaskMonitorClickThrough);
+                _window?.ApplyOverlay(config.TaskMonitorBackgroundOpacity, config.TaskMonitorTextOpacity, config.TaskMonitorClickThrough, config.TaskMonitorBackgroundMode == TaskMonitorBackgroundMode.Custom ? config.TaskMonitorBackgroundColor : null);
                 UpdateVisibility();
             }
             ShowHookError();
@@ -188,7 +189,7 @@ public sealed class TaskMonitorController : IDisposable
     {
         _viewModel = new TaskMonitorViewModel(_registry, _time);
         _window = new TaskMonitorWindow(_viewModel, config.Theme, config.TaskMonitorLeft, config.TaskMonitorTop,
-            config.TaskMonitorWidth, config.TaskMonitorHeight, config.TaskMonitorBackgroundOpacity, config.TaskMonitorTextOpacity, config.TaskMonitorClickThrough);
+            config.TaskMonitorWidth, config.TaskMonitorHeight, config.TaskMonitorBackgroundOpacity, config.TaskMonitorTextOpacity, config.TaskMonitorClickThrough, config.TaskMonitorBackgroundMode == TaskMonitorBackgroundMode.Custom ? config.TaskMonitorBackgroundColor : null);
         _window.Moved += OnWindowMoved;
         _window.Resized += OnWindowMoved;
         UpdateVisibility();

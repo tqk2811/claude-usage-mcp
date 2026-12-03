@@ -1,4 +1,5 @@
 using ClaudeUsageTray.Config;
+using ClaudeUsageTray.Config.Enums;
 using ClaudeUsageTray.Config.Models;
 
 namespace ClaudeUsageTray.Tests.Config;
@@ -54,6 +55,49 @@ public sealed class AppConfigTests : IDisposable
         AppConfig config = NewConfig();
         config.Update(c => c with { TaskMonitorTextOpacity = value });
         Assert.Equal(expected, config.Current.TaskMonitorTextOpacity);
+    }
+
+    [Theory]
+    [InlineData("#1b2a4a", "#1B2A4A")]
+    [InlineData("1B2A4A", "#1B2A4A")]
+    [InlineData("#12", "#202020")]
+    [InlineData("blue", "#202020")]
+    [InlineData("", "#202020")]
+    [InlineData(null, "#202020")]
+    public void Update_NormalizesTaskMonitorBackgroundColor(string? value, string expected)
+    {
+        AppConfig config = NewConfig();
+        config.Update(c => c with { TaskMonitorBackgroundColor = value! });
+        Assert.Equal(expected, config.Current.TaskMonitorBackgroundColor);
+    }
+
+    [Fact]
+    public void TaskMonitorBackground_DefaultsToThemeMode_AndSurvivesReload()
+    {
+        AppConfig config = NewConfig();
+        Assert.Equal(TaskMonitorBackgroundMode.Theme, config.Current.TaskMonitorBackgroundMode);
+        Assert.Equal("#202020", config.Current.TaskMonitorBackgroundColor);
+        config.Update(c => c with { TaskMonitorBackgroundMode = TaskMonitorBackgroundMode.Custom, TaskMonitorBackgroundColor = "#5a1f24" });
+        ConfigData reloaded = NewConfig().Current;
+        Assert.Equal(TaskMonitorBackgroundMode.Custom, reloaded.TaskMonitorBackgroundMode);
+        Assert.Equal("#5A1F24", reloaded.TaskMonitorBackgroundColor);
+    }
+
+    [Fact]
+    public void TaskMonitorBackgroundColor_IsKeptWhenModeSwitchesBackToTheme()
+    {
+        AppConfig config = NewConfig();
+        config.Update(c => c with { TaskMonitorBackgroundMode = TaskMonitorBackgroundMode.Custom, TaskMonitorBackgroundColor = "#1B2A4A" });
+        config.Update(c => c with { TaskMonitorBackgroundMode = TaskMonitorBackgroundMode.Theme });
+        Assert.Equal("#1B2A4A", NewConfig().Current.TaskMonitorBackgroundColor);
+    }
+
+    [Fact]
+    public void Update_UnknownBackgroundMode_BecomesTheme()
+    {
+        AppConfig config = NewConfig();
+        config.Update(c => c with { TaskMonitorBackgroundMode = (TaskMonitorBackgroundMode)99 });
+        Assert.Equal(TaskMonitorBackgroundMode.Theme, config.Current.TaskMonitorBackgroundMode);
     }
 
     [Fact]

@@ -98,6 +98,8 @@ public sealed class AppConfig
             ConfigData.MinTaskMonitorBackgroundOpacity, ConfigData.MaxTaskMonitorBackgroundOpacity, ConfigData.DefaultTaskMonitorBackgroundOpacity),
         TaskMonitorTextOpacity = ClampOrDefault(data.TaskMonitorTextOpacity,
             ConfigData.MinTaskMonitorTextOpacity, ConfigData.MaxTaskMonitorTextOpacity, ConfigData.DefaultTaskMonitorTextOpacity),
+        TaskMonitorBackgroundMode = Enum.IsDefined(data.TaskMonitorBackgroundMode) ? data.TaskMonitorBackgroundMode : TaskMonitorBackgroundMode.Theme,
+        TaskMonitorBackgroundColor = ClaudeUsageTray.UI.Helpers.TaskMonitorColors.Normalize(data.TaskMonitorBackgroundColor) ?? ConfigData.DefaultTaskMonitorBackgroundColor,
         LegacyTaskMonitorOpacity = null,
     };
 
