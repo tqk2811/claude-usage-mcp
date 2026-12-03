@@ -32,16 +32,6 @@ public partial class SettingsWindow : FluentWindow
     private readonly McpHttpServer _mcpServer;
     private readonly ThemeController _theme;
     private bool _loading;
-    private bool _syncingPicker;
-    private string? _pendingPickerColor;
-    private readonly System.Windows.Threading.DispatcherTimer _pickerTimer = new() { Interval = TimeSpan.FromMilliseconds(150) };
-    /// <summary>Preset task monitor card colors (name for the tooltip is the hex itself).</summary>
-    private static readonly string[] _colorPresets =
-    {
-        "#202020", "#0B0B0B", "#1B2A4A", "#1F3D2B", "#3B2A5A", "#5A1F24",
-        "#FFFFFF", "#D9D9D9", "#FFF4B8", "#CFE8FF",
-    };
-
     private bool _closed;
 
     public SettingsWindow(AppConfig config, UsageTrayController controller, AutoStartManager autoStart, ClaudeCliRegistrar registrar,
@@ -54,9 +44,6 @@ public partial class SettingsWindow : FluentWindow
         _mcpServer = mcpServer;
         _theme = new ThemeController(this);
         InitializeComponent();
-        BuildColorSwatches();
-        _pickerTimer.Tick += (_, _) => FlushPickerColor();
-        ColorPickerControl.ColorChanged += OnPickerColorChanged;
 
         _loading = true;
         SessionPanel.Bind(config, UsageIconKind.Session, "SessionIconHeader");
@@ -111,7 +98,6 @@ public partial class SettingsWindow : FluentWindow
     protected override void OnClosed(EventArgs e)
     {
         _closed = true;
-        _pickerTimer.Stop();
         _controller.Updated -= OnUsageUpdated;
         LocalizationManager.Instance.CultureChanged -= OnCultureChanged;
         _mcpServer.StateChanged -= OnMcpServerStateChanged;
@@ -138,6 +124,7 @@ public partial class SettingsWindow : FluentWindow
         TextOpacitySlider.Value = data.TaskMonitorTextOpacity;
         TextOpacityText.Text = data.TaskMonitorTextOpacity.ToString("P0");
         ShowBackgroundColor(data);
+        ShowTextColor(data);
         ClickThroughBox.IsChecked = data.TaskMonitorClickThrough;
         AutoHideBox.IsChecked = data.TaskMonitorAutoHide;
         _loading = wasLoading;
@@ -309,77 +296,20 @@ public partial class SettingsWindow : FluentWindow
         TrySave(c => c with { TaskMonitorTextOpacity = value });
     }
 
-    private void BuildColorSwatches()
-    {
-        foreach (string hex in _colorPresets)
-        {
-            Button swatch = new()
-            {
-                Style = (Style)ColorSwatchPanel.FindResource("SwatchStyle"),
-                Background = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex)),
-                Tag = hex,
-                ToolTip = hex,
-            };
-            swatch.Click += OnColorSwatchClick;
-            ColorSwatchPanel.Children.Add(swatch);
-        }
-    }
-
-    /// <summary>Marks the stored preset (accent border), shows the stored color in the box, and enables the color controls only in Custom mode.</summary>
+    /// <summary>Shows the stored background color and mode: the strip only in Custom mode.</summary>
     private void ShowBackgroundColor(Config.Models.ConfigData data)
     {
-        string color = data.TaskMonitorBackgroundColor;
-        foreach (Button swatch in ColorSwatchPanel.Children.OfType<Button>())
-        {
-            bool selected = string.Equals((string)swatch.Tag, color, StringComparison.OrdinalIgnoreCase);
-            swatch.BorderThickness = new Thickness(selected ? 3 : 1);
-            swatch.BorderBrush = selected
-                ? (System.Windows.Media.Brush)FindResource("SystemAccentColorPrimaryBrush")
-                : (System.Windows.Media.Brush)FindResource("ControlStrokeColorDefaultBrush");
-        }
-        bool custom = data.TaskMonitorBackgroundMode == TaskMonitorBackgroundMode.Custom;
         BackgroundModeBox.SelectedItem = BackgroundModeBox.Items.Cast<ComboBoxItem>().First(x => (string)x.Tag == data.TaskMonitorBackgroundMode.ToString());
-        CustomColorPanel.Visibility = custom ? Visibility.Visible : Visibility.Collapsed;
-        // Saving any other setting re-runs this; do not wipe a color the user is still typing.
-        if (!CustomColorBox.IsKeyboardFocusWithin)
-            CustomColorBox.Text = color;
-        if (UI.Helpers.TaskMonitorColors.TryParse(color, out byte r, out byte g, out byte b))
-        {
-            System.Windows.Media.Color value = System.Windows.Media.Color.FromRgb(r, g, b);
-            PickerButton.Background = new System.Windows.Media.SolidColorBrush(value);
-            // While the popup is open the picker is the source of the change; writing it back would fight the user's drag.
-            if (!PickerPopup.IsOpen)
-            {
-                _syncingPicker = true;
-                ColorPickerControl.SelectedColor = value;
-                _syncingPicker = false;
-            }
-        }
+        BackgroundColorStrip.Visibility = data.TaskMonitorBackgroundMode == TaskMonitorBackgroundMode.Custom ? Visibility.Visible : Visibility.Collapsed;
+        BackgroundColorStrip.Color = data.TaskMonitorBackgroundColor;
     }
 
-    /// <summary>Live preview while the picker is dragged: save after a short pause so the config file is not written on every mouse move.</summary>
-    private void OnPickerColorChanged(object sender, RoutedEventArgs e)
+    private void ShowTextColor(Config.Models.ConfigData data)
     {
-        if (_syncingPicker || _loading || !IsInitialized)
-            return;
-        System.Windows.Media.Color c = ColorPickerControl.SelectedColor;
-        _pendingPickerColor = string.Create(CultureInfo.InvariantCulture, $"#{c.R:X2}{c.G:X2}{c.B:X2}");
-        PickerButton.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(c.R, c.G, c.B));
-        _pickerTimer.Stop();
-        _pickerTimer.Start();
+        TextModeBox.SelectedItem = TextModeBox.Items.Cast<ComboBoxItem>().First(x => (string)x.Tag == data.TaskMonitorTextMode.ToString());
+        TextColorStrip.Visibility = data.TaskMonitorTextMode == TaskMonitorTextMode.Custom ? Visibility.Visible : Visibility.Collapsed;
+        TextColorStrip.Color = data.TaskMonitorTextColor;
     }
-
-    private void FlushPickerColor()
-    {
-        _pickerTimer.Stop();
-        string? color = _pendingPickerColor;
-        _pendingPickerColor = null;
-        if (color is not null && color != _config.Current.TaskMonitorBackgroundColor)
-            SaveBackgroundColor(color);
-    }
-
-    /// <summary>Closing the popup commits the last picked color at once.</summary>
-    private void OnPickerPopupClosed(object? sender, EventArgs e) => FlushPickerColor();
 
     private void OnBackgroundModeChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -390,41 +320,31 @@ public partial class SettingsWindow : FluentWindow
         ShowBackgroundColor(_config.Current);
     }
 
-    private void OnColorSwatchClick(object sender, RoutedEventArgs e)
+    private void OnTextModeChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (sender is Button { Tag: string hex })
-            SaveBackgroundColor(hex);
+        if (_loading || !IsInitialized || TextModeBox.SelectedItem is not ComboBoxItem { Tag: string tag }
+            || !Enum.TryParse(tag, out TaskMonitorTextMode mode) || mode == _config.Current.TaskMonitorTextMode)
+            return;
+        TrySave(c => c with { TaskMonitorTextMode = mode });
+        ShowTextColor(_config.Current);
     }
 
-    private void OnCustomColorKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
-    {
-        if (e.Key == System.Windows.Input.Key.Enter)
-            ApplyCustomColor();
-    }
-
-    private void OnCustomColorLostFocus(object sender, RoutedEventArgs e) => ApplyCustomColor();
-
-    /// <summary>Saves a valid #RRGGBB; anything else (including empty) saves nothing and the box goes back to the stored value.</summary>
-    private void ApplyCustomColor()
+    private void OnBackgroundColorCommitted(object? sender, EventArgs e)
     {
         if (_loading || !IsInitialized)
             return;
-        string? color = UI.Helpers.TaskMonitorColors.Normalize(CustomColorBox.Text);
-        if (color is null)
-        {
-            CustomColorBox.Text = _config.Current.TaskMonitorBackgroundColor;
-            return;
-        }
-        if (color != _config.Current.TaskMonitorBackgroundColor)
-            SaveBackgroundColor(color);
-    }
-
-    private void SaveBackgroundColor(string color)
-    {
-        if (_loading || !IsInitialized)
-            return;
+        string color = BackgroundColorStrip.Color;
         TrySave(c => c with { TaskMonitorBackgroundColor = color });
         ShowBackgroundColor(_config.Current);
+    }
+
+    private void OnTextColorCommitted(object? sender, EventArgs e)
+    {
+        if (_loading || !IsInitialized)
+            return;
+        string color = TextColorStrip.Color;
+        TrySave(c => c with { TaskMonitorTextColor = color });
+        ShowTextColor(_config.Current);
     }
 
     private void OnClickThroughClick(object sender, RoutedEventArgs e)

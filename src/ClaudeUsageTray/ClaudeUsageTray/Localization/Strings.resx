@@ -93,6 +93,8 @@ Starting with default settings.</value></data>
   <data name="TaskMonitorBackgroundColor" xml:space="preserve"><value>Task monitor background color</value></data>
   <data name="TaskMonitorBackgroundModeTheme" xml:space="preserve"><value>Automatic (follow theme)</value></data>
   <data name="TaskMonitorBackgroundModeCustom" xml:space="preserve"><value>Custom</value></data>
+  <data name="TaskMonitorTextColor" xml:space="preserve"><value>Task monitor text color</value></data>
+  <data name="TaskMonitorTextModeAuto" xml:space="preserve"><value>Automatic (contrast with background)</value></data>
   <data name="TaskMonitorCustomColorTip" xml:space="preserve"><value>Custom color (#RRGGBB)</value></data>
   <data name="TaskMonitorPickColorTip" xml:space="preserve"><value>Pick a color</value></data>
   <data name="TaskMonitorClickThrough" xml:space="preserve"><value>Click through the task monitor</value></data>

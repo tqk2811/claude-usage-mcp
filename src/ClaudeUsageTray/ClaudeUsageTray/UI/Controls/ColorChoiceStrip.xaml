@@ -1,0 +1,59 @@
+<UserControl x:Class="ClaudeUsageTray.UI.Controls.ColorChoiceStrip"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:loc="clr-namespace:ClaudeUsageTray.Localization"
+             xmlns:controls="clr-namespace:ClaudeUsageTray.UI.Controls">
+    <!-- Strip that hangs under a settings card: preset swatches, the picker popup and the #RRGGBB box. -->
+    <Border Padding="56,10,16,10" CornerRadius="0,0,4,4"
+            Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1,0,1,1">
+        <Border.Resources>
+            <Style x:Key="SwatchStyle" TargetType="Button">
+                <Setter Property="Width" Value="28" />
+                <Setter Property="Height" Value="28" />
+                <Setter Property="Margin" Value="0,0,6,6" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </Border.Resources>
+        <DockPanel>
+            <!-- Opens the picker popup; the button face is the current color. -->
+            <Grid DockPanel.Dock="Left" Margin="0,0,10,0" VerticalAlignment="Center">
+                <ToggleButton x:Name="PickerButton" Width="28" Height="28" Cursor="Hand" ToolTip="{loc:Tr TaskMonitorPickColorTip}"
+                              BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1" Padding="0" Foreground="White">
+                    <ToggleButton.Template>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6">
+                                <ui:SymbolIcon Symbol="Eyedropper24" FontSize="14" Foreground="{TemplateBinding Foreground}" />
+                            </Border>
+                        </ControlTemplate>
+                    </ToggleButton.Template>
+                </ToggleButton>
+                <Popup x:Name="PickerPopup" PlacementTarget="{Binding ElementName=PickerButton}" Placement="Bottom" StaysOpen="False"
+                       AllowsTransparency="True" IsOpen="{Binding IsChecked, ElementName=PickerButton, Mode=TwoWay}" Closed="OnPickerPopupClosed">
+                    <Border Padding="12" CornerRadius="8" BorderThickness="1" Margin="8,4,8,12"
+                            Background="{DynamicResource ApplicationBackgroundBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.35" Color="Black" />
+                        </Border.Effect>
+                        <controls:HsvColorPicker x:Name="Picker" />
+                    </Border>
+                </Popup>
+            </Grid>
+            <TextBox x:Name="HexBox" DockPanel.Dock="Right" Width="100" VerticalAlignment="Center" MaxLength="7"
+                     ToolTip="{loc:Tr TaskMonitorCustomColorTip}" KeyDown="OnHexKeyDown" LostFocus="OnHexLostFocus" />
+            <WrapPanel x:Name="SwatchPanel" VerticalAlignment="Center" />
+        </DockPanel>
+    </Border>
+</UserControl>

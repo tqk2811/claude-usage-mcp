@@ -5,7 +5,6 @@
                  xmlns:loc="clr-namespace:ClaudeUsageTray.Localization"
                  xmlns:controls="clr-namespace:ClaudeUsageTray.UI.Controls"
                  xmlns:app="clr-namespace:ClaudeUsageTray"
-                 xmlns:cp="clr-namespace:ColorPicker;assembly=ColorPicker"
                  Title="{x:Static app:App.DisplayName}" Width="1100" Height="760" MinWidth="780" MinHeight="420"
                  WindowStartupLocation="CenterScreen"
                  ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica" WindowCornerPreference="Round">
@@ -158,55 +157,23 @@
                         </ComboBox>
                     </ui:CardControl>
 
-                    <!-- Shown only in custom mode, right under the card: one row of swatches and the #RRGGBB box. -->
-                    <Border x:Name="CustomColorPanel" Margin="0,-4,0,4" Padding="56,10,16,10" CornerRadius="0,0,4,4" Visibility="Collapsed"
-                            Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                            BorderThickness="1,0,1,1">
-                        <Border.Resources>
-                            <Style x:Key="SwatchStyle" TargetType="Button">
-                                <Setter Property="Width" Value="28" />
-                                <Setter Property="Height" Value="28" />
-                                <Setter Property="Margin" Value="0,0,6,6" />
-                                <Setter Property="Cursor" Value="Hand" />
-                                <Setter Property="Template">
-                                    <Setter.Value>
-                                        <ControlTemplate TargetType="Button">
-                                            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                                                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6">
-                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                            </Border>
-                                        </ControlTemplate>
-                                    </Setter.Value>
-                                </Setter>
-                            </Style>
-                        </Border.Resources>
-                        <DockPanel>
-                            <!-- Opens the picker popup; the button face is the current custom color. -->
-                            <Grid DockPanel.Dock="Left" Margin="0,0,10,0" VerticalAlignment="Center">
-                                <ToggleButton x:Name="PickerButton" Width="28" Height="28" Cursor="Hand" ToolTip="{loc:Tr TaskMonitorPickColorTip}"
-                                              BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1" Padding="0">
-                                    <ToggleButton.Template>
-                                        <ControlTemplate TargetType="ToggleButton">
-                                            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                                                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6">
-                                                <ui:SymbolIcon Symbol="Eyedropper24" FontSize="14" Foreground="White" />
-                                            </Border>
-                                        </ControlTemplate>
-                                    </ToggleButton.Template>
-                                </ToggleButton>
-                                <Popup x:Name="PickerPopup" PlacementTarget="{Binding ElementName=PickerButton}" Placement="Bottom" StaysOpen="False"
-                                       IsOpen="{Binding IsChecked, ElementName=PickerButton, Mode=TwoWay}" Closed="OnPickerPopupClosed">
-                                    <Border Padding="12" CornerRadius="8" BorderThickness="1" Margin="0,4,0,0"
-                                            Background="{DynamicResource ApplicationBackgroundBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
-                                        <cp:SquarePicker x:Name="ColorPickerControl" Width="220" Height="220" />
-                                    </Border>
-                                </Popup>
-                            </Grid>
-                            <TextBox x:Name="CustomColorBox" DockPanel.Dock="Right" Width="100" VerticalAlignment="Center" MaxLength="7"
-                                     ToolTip="{loc:Tr TaskMonitorCustomColorTip}" KeyDown="OnCustomColorKeyDown" LostFocus="OnCustomColorLostFocus" />
-                            <WrapPanel x:Name="ColorSwatchPanel" VerticalAlignment="Center" />
-                        </DockPanel>
-                    </Border>
+                    <!-- Shown only in custom mode, right under the card. -->
+                    <controls:ColorChoiceStrip x:Name="BackgroundColorStrip" Margin="0,-4,0,4" Visibility="Collapsed" ColorCommitted="OnBackgroundColorCommitted" />
+
+                    <ui:CardControl Margin="0,0,0,4">
+                        <ui:CardControl.Icon>
+                            <ui:SymbolIcon Symbol="TextColor24" />
+                        </ui:CardControl.Icon>
+                        <ui:CardControl.Header>
+                            <TextBlock Text="{loc:Tr TaskMonitorTextColor}" FontSize="14" />
+                        </ui:CardControl.Header>
+                        <ComboBox x:Name="TextModeBox" MinWidth="200" SelectionChanged="OnTextModeChanged">
+                            <ComboBoxItem Tag="Auto" Content="{loc:Tr TaskMonitorTextModeAuto}" />
+                            <ComboBoxItem Tag="Custom" Content="{loc:Tr TaskMonitorBackgroundModeCustom}" />
+                        </ComboBox>
+                    </ui:CardControl>
+
+                    <controls:ColorChoiceStrip x:Name="TextColorStrip" Margin="0,-4,0,4" Visibility="Collapsed" ColorCommitted="OnTextColorCommitted" />
 
                     <ui:CardControl Margin="0,0,0,4">
                         <ui:CardControl.Icon>

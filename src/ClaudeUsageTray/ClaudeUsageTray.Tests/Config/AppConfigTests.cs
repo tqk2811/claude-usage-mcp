@@ -100,6 +100,48 @@ public sealed class AppConfigTests : IDisposable
         Assert.Equal(TaskMonitorBackgroundMode.Theme, config.Current.TaskMonitorBackgroundMode);
     }
 
+    [Theory]
+    [InlineData("#ff8800", "#FF8800")]
+    [InlineData("00ff00", "#00FF00")]
+    [InlineData("#12", "#FFFFFF")]
+    [InlineData("red", "#FFFFFF")]
+    [InlineData(null, "#FFFFFF")]
+    public void Update_NormalizesTaskMonitorTextColor(string? value, string expected)
+    {
+        AppConfig config = NewConfig();
+        config.Update(c => c with { TaskMonitorTextColor = value! });
+        Assert.Equal(expected, config.Current.TaskMonitorTextColor);
+    }
+
+    [Fact]
+    public void TaskMonitorText_DefaultsToAutoMode_AndSurvivesReload()
+    {
+        AppConfig config = NewConfig();
+        Assert.Equal(TaskMonitorTextMode.Auto, config.Current.TaskMonitorTextMode);
+        Assert.Equal("#FFFFFF", config.Current.TaskMonitorTextColor);
+        config.Update(c => c with { TaskMonitorTextMode = TaskMonitorTextMode.Custom, TaskMonitorTextColor = "#ffcc00" });
+        AppConfig reloaded = NewConfig();
+        Assert.Equal(TaskMonitorTextMode.Custom, reloaded.Current.TaskMonitorTextMode);
+        Assert.Equal("#FFCC00", reloaded.Current.TaskMonitorTextColor);
+    }
+
+    [Fact]
+    public void TaskMonitorTextColor_IsKeptWhenModeSwitchesBackToAuto()
+    {
+        AppConfig config = NewConfig();
+        config.Update(c => c with { TaskMonitorTextMode = TaskMonitorTextMode.Custom, TaskMonitorTextColor = "#1B2A4A" });
+        config.Update(c => c with { TaskMonitorTextMode = TaskMonitorTextMode.Auto });
+        Assert.Equal("#1B2A4A", NewConfig().Current.TaskMonitorTextColor);
+    }
+
+    [Fact]
+    public void Update_UnknownTextMode_BecomesAuto()
+    {
+        AppConfig config = NewConfig();
+        config.Update(c => c with { TaskMonitorTextMode = (TaskMonitorTextMode)99 });
+        Assert.Equal(TaskMonitorTextMode.Auto, config.Current.TaskMonitorTextMode);
+    }
+
     [Fact]
     public void Load_LegacyTaskMonitorOpacityKey_BecomesBackgroundOpacity_AndIsNotWrittenBack()
     {

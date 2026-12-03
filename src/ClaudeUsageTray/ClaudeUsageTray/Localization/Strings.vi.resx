@@ -93,6 +93,8 @@ Dùng cài đặt mặc định.</value></data>
   <data name="TaskMonitorBackgroundColor" xml:space="preserve"><value>Màu nền của bảng theo dõi task</value></data>
   <data name="TaskMonitorBackgroundModeTheme" xml:space="preserve"><value>Tự động theo theme</value></data>
   <data name="TaskMonitorBackgroundModeCustom" xml:space="preserve"><value>Tuỳ chỉnh</value></data>
+  <data name="TaskMonitorTextColor" xml:space="preserve"><value>Màu chữ của bảng theo dõi task</value></data>
+  <data name="TaskMonitorTextModeAuto" xml:space="preserve"><value>Tự động (tương phản với nền)</value></data>
   <data name="TaskMonitorCustomColorTip" xml:space="preserve"><value>Màu tùy chọn (#RRGGBB)</value></data>
   <data name="TaskMonitorPickColorTip" xml:space="preserve"><value>Chọn màu</value></data>
   <data name="TaskMonitorClickThrough" xml:space="preserve"><value>Bấm xuyên qua bảng theo dõi task</value></data>

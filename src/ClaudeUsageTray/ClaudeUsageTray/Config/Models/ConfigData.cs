@@ -21,6 +21,7 @@ public sealed record ConfigData
     public const double MaxTaskMonitorTextOpacity = 1.0;
     public const double DefaultTaskMonitorTextOpacity = 1.0;
     public const string DefaultTaskMonitorBackgroundColor = "#202020";
+    public const string DefaultTaskMonitorTextColor = "#FFFFFF";
     public const double MinTaskMonitorWidth = 220;
     public const double MinTaskMonitorHeight = 80;
     public const double DefaultTaskMonitorWidth = 340;
@@ -73,6 +74,12 @@ public sealed record ConfigData
 
     /// <summary>Custom card color as <c>#RRGGBB</c>; kept while the mode is <see cref="TaskMonitorBackgroundMode.Theme"/> so switching back finds it again.</summary>
     public string TaskMonitorBackgroundColor { get; set; } = DefaultTaskMonitorBackgroundColor;
+
+    /// <summary>Where the task monitor text color comes from.</summary>
+    public TaskMonitorTextMode TaskMonitorTextMode { get; set; } = TaskMonitorTextMode.Auto;
+
+    /// <summary>Custom text color as <c>#RRGGBB</c>; kept while the mode is <see cref="TaskMonitorTextMode.Auto"/> so switching back finds it again.</summary>
+    public string TaskMonitorTextColor { get; set; } = DefaultTaskMonitorTextColor;
 
     /// <summary>
     /// Read-only migration of the old single <c>TaskMonitorOpacity</c> key (opacity of the whole window): when present it

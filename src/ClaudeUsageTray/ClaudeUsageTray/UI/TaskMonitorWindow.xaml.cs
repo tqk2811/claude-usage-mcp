@@ -43,6 +43,7 @@ public partial class TaskMonitorWindow : Window
     private bool _dark;
     private double _backgroundOpacity = ConfigData.DefaultTaskMonitorBackgroundOpacity;
     private string? _backgroundColor;
+    private string? _textColor;
     private bool _clickThrough;
     private bool _closingForGood;
     /// <summary>Top-left corner of the user's own last placement, in device pixels (stable across DPI); automatic relocations never change it.</summary>
@@ -60,14 +61,14 @@ public partial class TaskMonitorWindow : Window
     private bool _keyboardMovePending;
 
     public TaskMonitorWindow(TaskMonitorViewModel viewModel, ThemeMode theme, double? left, double? top, double? width, double? height,
-        double backgroundOpacity, double textOpacity, bool clickThrough, string? backgroundColor)
+        double backgroundOpacity, double textOpacity, bool clickThrough, string? backgroundColor, string? textColor)
     {
         _viewModel = viewModel;
         InitializeComponent();
         ApplySize(width, height);
         DataContext = viewModel;
         ApplyTheme(theme);
-        ApplyOverlay(backgroundOpacity, textOpacity, clickThrough, backgroundColor);
+        ApplyOverlay(backgroundOpacity, textOpacity, clickThrough, backgroundColor, textColor);
         PlaceAt(left, top);
 
         _ticker = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => _viewModel.Tick(), Dispatcher);
@@ -105,11 +106,13 @@ public partial class TaskMonitorWindow : Window
     /// <summary>
     /// Sets the opacity of the card (background and border brushes) and of the text (content), and whether mouse clicks pass through the window.
     /// <paramref name="backgroundColor"/> is a custom <c>#RRGGBB</c> card color (text colors follow its luminance); <c>null</c> = follow the theme.
+    /// <paramref name="textColor"/> is a custom <c>#RRGGBB</c> text color; <c>null</c> = contrast with the background.
     /// The window itself stays fully opaque so the text is not dimmed by the background setting.
     /// </summary>
-    public void ApplyOverlay(double backgroundOpacity, double textOpacity, bool clickThrough, string? backgroundColor)
+    public void ApplyOverlay(double backgroundOpacity, double textOpacity, bool clickThrough, string? backgroundColor, string? textColor)
     {
         _backgroundColor = TaskMonitorColors.Normalize(backgroundColor);
+        _textColor = TaskMonitorColors.Normalize(textColor);
         _backgroundOpacity = Math.Clamp(backgroundOpacity, ConfigData.MinTaskMonitorBackgroundOpacity, ConfigData.MaxTaskMonitorBackgroundOpacity);
         ContentRoot.Opacity = Math.Clamp(textOpacity, ConfigData.MinTaskMonitorTextOpacity, ConfigData.MaxTaskMonitorTextOpacity);
         ApplyBrushes();
@@ -449,8 +452,17 @@ public partial class TaskMonitorWindow : Window
         }
         SetBrush("TmBackground", background, cardOpacity);
         SetBrush("TmBorder", border, cardOpacity);
-        SetBrush("TmForeground", dark ? "#FFFFFF" : "#1B1B1B");
-        SetBrush("TmSecondary", dark ? "#C5C5C5" : "#5F5F5F");
+        if (_textColor is not null)
+        {
+            // Custom text color; accent and attention keep following the effective background darkness.
+            SetBrush("TmForeground", _textColor);
+            SetBrush("TmSecondary", _textColor, 0.75);
+        }
+        else
+        {
+            SetBrush("TmForeground", dark ? "#FFFFFF" : "#1B1B1B");
+            SetBrush("TmSecondary", dark ? "#C5C5C5" : "#5F5F5F");
+        }
         SetBrush("TmAccent", dark ? "#4CC2FF" : "#0067C0");
         SetBrush("TmAttention", dark ? "#FCE100" : "#9D5D00");
     }
