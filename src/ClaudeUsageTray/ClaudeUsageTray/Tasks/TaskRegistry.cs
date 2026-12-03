@@ -20,6 +20,12 @@ public sealed class TaskRegistry
     /// </summary>
     public static readonly TimeSpan StaleSessionTimeout = TimeSpan.FromHours(4);
 
+    /// <summary>
+    /// Shorter <see cref="StaleSessionTimeout"/> for a session holding cron jobs: a cron job only lives in its session
+    /// and fires at least hourly in practice (each run brings hooks), so an hour of silence means the session is gone.
+    /// </summary>
+    public static readonly TimeSpan CronSessionTimeout = TimeSpan.FromHours(1);
+
     private readonly object _lock = new();
     private readonly TimeProvider _time;
     private readonly Dictionary<string, SessionState> _sessions = new(StringComparer.Ordinal);
@@ -110,7 +116,7 @@ public sealed class TaskRegistry
 
     /// <summary>
     /// Forgets cron jobs no longer alive (<see cref="CronJob.IsAlive"/>), then drops sessions with no task or cron job left, not running a main turn (nor awaiting the user's answer) and no activity since <paramref name="cutoff"/>, and
-    /// any session (tasks or a running turn) with no activity for <see cref="StaleSessionTimeout"/> (closed without
+    /// any session (tasks or a running turn) with no activity for <see cref="StaleSessionTimeout"/> (<see cref="CronSessionTimeout"/> when it holds cron jobs; closed without
     /// <c>SessionEnd</c>).
     /// </summary>
     public int RemoveIdleSessions(DateTimeOffset cutoff)
@@ -124,7 +130,7 @@ public sealed class TaskRegistry
             foreach (SessionState session in _sessions.Values)
                 prunedCrons |= session.PruneCrons(now);
             List<string> idle = _sessions.Values
-                .Where(x => x.LastActivity < (x.Tasks.Count == 0 && x.Crons.Count == 0 && x.MainState is not (MainSessionState.Running or MainSessionState.AwaitingUser) ? cutoff : DateTimeOffset.MinValue) || x.LastActivity < staleCutoff)
+                .Where(x => x.LastActivity < (x.Tasks.Count == 0 && x.Crons.Count == 0 && x.MainState is not (MainSessionState.Running or MainSessionState.AwaitingUser) ? cutoff : DateTimeOffset.MinValue) || x.LastActivity < (x.Crons.Count > 0 ? now - CronSessionTimeout : staleCutoff))
                 .Select(x => x.SessionId).ToList();
             foreach (string id in idle)
                 _sessions.Remove(id);

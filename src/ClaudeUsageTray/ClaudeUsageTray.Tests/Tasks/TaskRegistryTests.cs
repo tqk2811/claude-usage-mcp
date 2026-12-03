@@ -415,4 +415,15 @@ public class TaskRegistryTests
         Assert.Equal(["s1"], _registry.GetSnapshot().Select(x => x.SessionId));
         Assert.True(_changes > before);
     }
+
+    [Fact]
+    public void RemoveIdleSessions_DropsCronSessionQuietForAnHour()
+    {
+        CronCreated(Cron("a1", _time.GetUtcNow().AddMinutes(5), recurring: true));
+        _time.Advance(TaskRegistry.CronSessionTimeout - TimeSpan.FromMinutes(1));
+        Assert.Equal(0, _registry.RemoveIdleSessions(_time.GetUtcNow() - TimeSpan.FromMinutes(30)));
+        _time.Advance(TimeSpan.FromMinutes(2));
+        Assert.Equal(1, _registry.RemoveIdleSessions(_time.GetUtcNow() - TimeSpan.FromMinutes(30)));
+        Assert.Empty(_registry.GetSnapshot());
+    }
 }
