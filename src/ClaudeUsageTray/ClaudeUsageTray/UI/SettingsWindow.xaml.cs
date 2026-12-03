@@ -332,19 +332,18 @@ public partial class SettingsWindow : FluentWindow
                 : (System.Windows.Media.Brush)FindResource("ControlStrokeColorDefaultBrush");
         }
         bool custom = data.TaskMonitorBackgroundMode == TaskMonitorBackgroundMode.Custom;
-        ModeThemeRadio.IsChecked = !custom;
-        ModeCustomRadio.IsChecked = custom;
-        CustomColorPanel.IsEnabled = custom;
+        BackgroundModeBox.SelectedItem = BackgroundModeBox.Items.Cast<ComboBoxItem>().First(x => (string)x.Tag == data.TaskMonitorBackgroundMode.ToString());
+        CustomColorPanel.Visibility = custom ? Visibility.Visible : Visibility.Collapsed;
         // Saving any other setting re-runs this; do not wipe a color the user is still typing.
         if (!CustomColorBox.IsKeyboardFocusWithin)
             CustomColorBox.Text = color;
     }
 
-    private void OnBackgroundModeClick(object sender, RoutedEventArgs e)
+    private void OnBackgroundModeChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_loading || !IsInitialized)
+        if (_loading || !IsInitialized || BackgroundModeBox.SelectedItem is not ComboBoxItem { Tag: string tag }
+            || !Enum.TryParse(tag, out TaskMonitorBackgroundMode mode) || mode == _config.Current.TaskMonitorBackgroundMode)
             return;
-        TaskMonitorBackgroundMode mode = ModeCustomRadio.IsChecked == true ? TaskMonitorBackgroundMode.Custom : TaskMonitorBackgroundMode.Theme;
         TrySave(c => c with { TaskMonitorBackgroundMode = mode });
         ShowBackgroundColor(_config.Current);
     }

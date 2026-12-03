@@ -145,7 +145,23 @@
                     </ui:CardControl>
 
                     <ui:CardControl Margin="0,0,0,4">
-                        <ui:CardControl.Resources>
+                        <ui:CardControl.Icon>
+                            <ui:SymbolIcon Symbol="Color24" />
+                        </ui:CardControl.Icon>
+                        <ui:CardControl.Header>
+                            <TextBlock Text="{loc:Tr TaskMonitorBackgroundColor}" FontSize="14" />
+                        </ui:CardControl.Header>
+                        <ComboBox x:Name="BackgroundModeBox" MinWidth="200" SelectionChanged="OnBackgroundModeChanged">
+                            <ComboBoxItem Tag="Theme" Content="{loc:Tr TaskMonitorBackgroundModeTheme}" />
+                            <ComboBoxItem Tag="Custom" Content="{loc:Tr TaskMonitorBackgroundModeCustom}" />
+                        </ComboBox>
+                    </ui:CardControl>
+
+                    <!-- Shown only in custom mode, right under the card: one row of swatches and the #RRGGBB box. -->
+                    <Border x:Name="CustomColorPanel" Margin="0,-4,0,4" Padding="56,10,16,10" CornerRadius="0,0,4,4" Visibility="Collapsed"
+                            Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1,0,1,1">
+                        <Border.Resources>
                             <Style x:Key="SwatchStyle" TargetType="Button">
                                 <Setter Property="Width" Value="28" />
                                 <Setter Property="Height" Value="28" />
@@ -162,23 +178,13 @@
                                     </Setter.Value>
                                 </Setter>
                             </Style>
-                        </ui:CardControl.Resources>
-                        <ui:CardControl.Icon>
-                            <ui:SymbolIcon Symbol="Color24" />
-                        </ui:CardControl.Icon>
-                        <ui:CardControl.Header>
-                            <TextBlock Text="{loc:Tr TaskMonitorBackgroundColor}" FontSize="14" />
-                        </ui:CardControl.Header>
-                        <StackPanel Width="260">
-                            <RadioButton x:Name="ModeThemeRadio" GroupName="TaskMonitorBackgroundMode" Content="{loc:Tr TaskMonitorBackgroundModeTheme}" Click="OnBackgroundModeClick" />
-                            <RadioButton x:Name="ModeCustomRadio" GroupName="TaskMonitorBackgroundMode" Content="{loc:Tr TaskMonitorBackgroundModeCustom}" Click="OnBackgroundModeClick" />
-                            <StackPanel x:Name="CustomColorPanel" Margin="0,8,0,0">
-                                <WrapPanel x:Name="ColorSwatchPanel" />
-                                <TextBox x:Name="CustomColorBox" Width="100" HorizontalAlignment="Left" MaxLength="7"
-                                         ToolTip="{loc:Tr TaskMonitorCustomColorTip}" KeyDown="OnCustomColorKeyDown" LostFocus="OnCustomColorLostFocus" />
-                            </StackPanel>
-                        </StackPanel>
-                    </ui:CardControl>
+                        </Border.Resources>
+                        <DockPanel>
+                            <TextBox x:Name="CustomColorBox" DockPanel.Dock="Right" Width="100" VerticalAlignment="Center" MaxLength="7"
+                                     ToolTip="{loc:Tr TaskMonitorCustomColorTip}" KeyDown="OnCustomColorKeyDown" LostFocus="OnCustomColorLostFocus" />
+                            <WrapPanel x:Name="ColorSwatchPanel" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </Border>
 
                     <ui:CardControl Margin="0,0,0,4">
                         <ui:CardControl.Icon>
