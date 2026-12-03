@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using ClaudeUsageTray.Config.Enums;
 
 namespace ClaudeUsageTray.Config.Models;
@@ -13,9 +14,12 @@ public sealed record ConfigData
     public const int MinMcpPort = 1024;
     public const int MaxMcpPort = 65535;
     public const int DefaultMcpPort = 52417;
-    public const double MinTaskMonitorOpacity = 0.3;
-    public const double MaxTaskMonitorOpacity = 1.0;
-    public const double DefaultTaskMonitorOpacity = 0.85;
+    public const double MinTaskMonitorBackgroundOpacity = 0.0;
+    public const double MaxTaskMonitorBackgroundOpacity = 1.0;
+    public const double DefaultTaskMonitorBackgroundOpacity = 0.85;
+    public const double MinTaskMonitorTextOpacity = 0.3;
+    public const double MaxTaskMonitorTextOpacity = 1.0;
+    public const double DefaultTaskMonitorTextOpacity = 1.0;
     public const double MinTaskMonitorWidth = 220;
     public const double MinTaskMonitorHeight = 80;
     public const double DefaultTaskMonitorWidth = 340;
@@ -57,8 +61,19 @@ public sealed record ConfigData
 
     public double? TaskMonitorHeight { get; set; }
 
-    /// <summary>Opacity of the whole task monitor overlay, kept within [<see cref="MinTaskMonitorOpacity"/>, <see cref="MaxTaskMonitorOpacity"/>].</summary>
-    public double TaskMonitorOpacity { get; set; } = DefaultTaskMonitorOpacity;
+    /// <summary>Opacity of the task monitor card (background and border), kept within [<see cref="MinTaskMonitorBackgroundOpacity"/>, <see cref="MaxTaskMonitorBackgroundOpacity"/>].</summary>
+    public double TaskMonitorBackgroundOpacity { get; set; } = DefaultTaskMonitorBackgroundOpacity;
+
+    /// <summary>Opacity of the task monitor text and icons, kept within [<see cref="MinTaskMonitorTextOpacity"/>, <see cref="MaxTaskMonitorTextOpacity"/>].</summary>
+    public double TaskMonitorTextOpacity { get; set; } = DefaultTaskMonitorTextOpacity;
+
+    /// <summary>
+    /// Read-only migration of the old single <c>TaskMonitorOpacity</c> key (opacity of the whole window): when present it
+    /// becomes <see cref="TaskMonitorBackgroundOpacity"/> in <see cref="AppConfig"/> and is cleared, so it is never written back.
+    /// </summary>
+    [JsonPropertyName("TaskMonitorOpacity")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? LegacyTaskMonitorOpacity { get; set; }
 
     /// <summary>Mouse clicks pass through the overlay to the window below (so it can no longer be dragged).</summary>
     public bool TaskMonitorClickThrough { get; set; }

@@ -121,12 +121,26 @@
                             <ui:SymbolIcon Symbol="Eye24" />
                         </ui:CardControl.Icon>
                         <ui:CardControl.Header>
-                            <TextBlock Text="{loc:Tr TaskMonitorOpacity}" FontSize="14" />
+                            <TextBlock Text="{loc:Tr TaskMonitorBackgroundOpacity}" FontSize="14" />
                         </ui:CardControl.Header>
                         <StackPanel Orientation="Horizontal">
-                            <Slider x:Name="OpacitySlider" Width="160" VerticalAlignment="Center" Minimum="0.3" Maximum="1" SmallChange="0.05"
-                                    LargeChange="0.1" TickFrequency="0.05" IsSnapToTickEnabled="True" ValueChanged="OnOpacityChanged" />
-                            <TextBlock x:Name="OpacityText" Width="44" Margin="8,0,0,0" VerticalAlignment="Center" TextAlignment="Right" />
+                            <Slider x:Name="BackgroundOpacitySlider" Width="160" VerticalAlignment="Center" Minimum="0" Maximum="1" SmallChange="0.05"
+                                    LargeChange="0.1" TickFrequency="0.05" IsSnapToTickEnabled="True" ValueChanged="OnBackgroundOpacityChanged" />
+                            <TextBlock x:Name="BackgroundOpacityText" Width="44" Margin="8,0,0,0" VerticalAlignment="Center" TextAlignment="Right" />
+                        </StackPanel>
+                    </ui:CardControl>
+
+                    <ui:CardControl Margin="0,0,0,4">
+                        <ui:CardControl.Icon>
+                            <ui:SymbolIcon Symbol="Eye24" />
+                        </ui:CardControl.Icon>
+                        <ui:CardControl.Header>
+                            <TextBlock Text="{loc:Tr TaskMonitorTextOpacity}" FontSize="14" />
+                        </ui:CardControl.Header>
+                        <StackPanel Orientation="Horizontal">
+                            <Slider x:Name="TextOpacitySlider" Width="160" VerticalAlignment="Center" Minimum="0.3" Maximum="1" SmallChange="0.05"
+                                    LargeChange="0.1" TickFrequency="0.05" IsSnapToTickEnabled="True" ValueChanged="OnTextOpacityChanged" />
+                            <TextBlock x:Name="TextOpacityText" Width="44" Margin="8,0,0,0" VerticalAlignment="Center" TextAlignment="Right" />
                         </StackPanel>
                     </ui:CardControl>
 

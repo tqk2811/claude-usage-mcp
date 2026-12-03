@@ -23,9 +23,24 @@ public sealed class AppConfigTests : IDisposable
     public void Defaults_AreOpaqueEnoughAndNotClickThrough()
     {
         AppConfig config = NewConfig();
-        Assert.Equal(0.85, config.Current.TaskMonitorOpacity);
+        Assert.Equal(0.85, config.Current.TaskMonitorBackgroundOpacity);
+        Assert.Equal(1.0, config.Current.TaskMonitorTextOpacity);
         Assert.False(config.Current.TaskMonitorClickThrough);
         Assert.False(config.Current.TaskMonitorAutoHide);
+    }
+
+    [Theory]
+    [InlineData(0.0, 0.0)]
+    [InlineData(-1.0, 0.0)]
+    [InlineData(0.1, 0.1)]
+    [InlineData(0.5, 0.5)]
+    [InlineData(2.0, 1.0)]
+    [InlineData(double.NaN, 0.85)]
+    public void Update_ClampsTaskMonitorBackgroundOpacity(double value, double expected)
+    {
+        AppConfig config = NewConfig();
+        config.Update(c => c with { TaskMonitorBackgroundOpacity = value });
+        Assert.Equal(expected, config.Current.TaskMonitorBackgroundOpacity);
     }
 
     [Theory]
@@ -33,28 +48,47 @@ public sealed class AppConfigTests : IDisposable
     [InlineData(0.1, 0.3)]
     [InlineData(0.5, 0.5)]
     [InlineData(2.0, 1.0)]
-    [InlineData(double.NaN, 0.85)]
-    public void Update_ClampsTaskMonitorOpacity(double value, double expected)
+    [InlineData(double.NaN, 1.0)]
+    public void Update_ClampsTaskMonitorTextOpacity(double value, double expected)
     {
         AppConfig config = NewConfig();
-        config.Update(c => c with { TaskMonitorOpacity = value });
-        Assert.Equal(expected, config.Current.TaskMonitorOpacity);
+        config.Update(c => c with { TaskMonitorTextOpacity = value });
+        Assert.Equal(expected, config.Current.TaskMonitorTextOpacity);
+    }
+
+    [Fact]
+    public void Load_LegacyTaskMonitorOpacityKey_BecomesBackgroundOpacity_AndIsNotWrittenBack()
+    {
+        AppConfig config = NewConfig();
+        Directory.CreateDirectory(Path.GetDirectoryName(config.FilePath)!);
+        File.WriteAllText(config.FilePath, "{ \"TaskMonitorOpacity\": 0.6 }");
+        config.Load();
+        Assert.Equal(0.6, config.Current.TaskMonitorBackgroundOpacity);
+        Assert.Equal(1.0, config.Current.TaskMonitorTextOpacity);
+
+        config.Update(c => c with { TaskMonitorTextOpacity = 0.5 });
+        Assert.DoesNotContain("\"TaskMonitorOpacity\"", File.ReadAllText(config.FilePath));
+        AppConfig reloaded = new(config.FilePath);
+        reloaded.Load();
+        Assert.Equal(0.6, reloaded.Current.TaskMonitorBackgroundOpacity);
     }
 
     [Fact]
     public void OverlaySettings_SurviveReload_AndMissingKeysGetDefaults()
     {
         AppConfig config = NewConfig();
-        config.Update(c => c with { TaskMonitorOpacity = 0.6, TaskMonitorClickThrough = true, TaskMonitorAutoHide = true });
+        config.Update(c => c with { TaskMonitorBackgroundOpacity = 0.6, TaskMonitorTextOpacity = 0.7, TaskMonitorClickThrough = true, TaskMonitorAutoHide = true });
         AppConfig reloaded = new(config.FilePath);
         reloaded.Load();
-        Assert.Equal(0.6, reloaded.Current.TaskMonitorOpacity);
+        Assert.Equal(0.6, reloaded.Current.TaskMonitorBackgroundOpacity);
+        Assert.Equal(0.7, reloaded.Current.TaskMonitorTextOpacity);
         Assert.True(reloaded.Current.TaskMonitorClickThrough);
         Assert.True(reloaded.Current.TaskMonitorAutoHide);
 
         File.WriteAllText(config.FilePath, "{}");
         reloaded.Load();
-        Assert.Equal(ConfigData.DefaultTaskMonitorOpacity, reloaded.Current.TaskMonitorOpacity);
+        Assert.Equal(ConfigData.DefaultTaskMonitorBackgroundOpacity, reloaded.Current.TaskMonitorBackgroundOpacity);
+        Assert.Equal(ConfigData.DefaultTaskMonitorTextOpacity, reloaded.Current.TaskMonitorTextOpacity);
     }
 
     [Theory]

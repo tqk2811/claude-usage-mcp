@@ -152,7 +152,7 @@ public sealed class TaskMonitorController : IDisposable
             else
             {
                 _window?.ApplyTheme(config.Theme);
-                _window?.ApplyOverlay(config.TaskMonitorOpacity, config.TaskMonitorClickThrough);
+                _window?.ApplyOverlay(config.TaskMonitorBackgroundOpacity, config.TaskMonitorTextOpacity, config.TaskMonitorClickThrough);
                 UpdateVisibility();
             }
             ShowHookError();
@@ -188,7 +188,7 @@ public sealed class TaskMonitorController : IDisposable
     {
         _viewModel = new TaskMonitorViewModel(_registry, _time);
         _window = new TaskMonitorWindow(_viewModel, config.Theme, config.TaskMonitorLeft, config.TaskMonitorTop,
-            config.TaskMonitorWidth, config.TaskMonitorHeight, config.TaskMonitorOpacity, config.TaskMonitorClickThrough);
+            config.TaskMonitorWidth, config.TaskMonitorHeight, config.TaskMonitorBackgroundOpacity, config.TaskMonitorTextOpacity, config.TaskMonitorClickThrough);
         _window.Moved += OnWindowMoved;
         _window.Resized += OnWindowMoved;
         UpdateVisibility();

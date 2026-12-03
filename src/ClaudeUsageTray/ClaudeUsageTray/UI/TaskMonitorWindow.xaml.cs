@@ -37,18 +37,20 @@ public partial class TaskMonitorWindow : Window
     private readonly DispatcherTimer _resizeDebounce;
     private Size _reportedSize;
     private ThemeMode _theme;
+    private bool _dark;
+    private double _backgroundOpacity = ConfigData.DefaultTaskMonitorBackgroundOpacity;
     private bool _clickThrough;
     private bool _closingForGood;
 
     public TaskMonitorWindow(TaskMonitorViewModel viewModel, ThemeMode theme, double? left, double? top, double? width, double? height,
-        double opacity, bool clickThrough)
+        double backgroundOpacity, double textOpacity, bool clickThrough)
     {
         _viewModel = viewModel;
         InitializeComponent();
         ApplySize(width, height);
         DataContext = viewModel;
         ApplyTheme(theme);
-        ApplyOverlay(opacity, clickThrough);
+        ApplyOverlay(backgroundOpacity, textOpacity, clickThrough);
         PlaceAt(left, top);
 
         _ticker = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => _viewModel.Tick(), Dispatcher);
@@ -71,20 +73,20 @@ public partial class TaskMonitorWindow : Window
     public void ApplyTheme(ThemeMode mode)
     {
         _theme = mode;
-        bool dark = mode == ThemeMode.Dark
+        _dark = mode == ThemeMode.Dark
             || (mode == ThemeMode.System && Wpf.Ui.Appearance.ApplicationThemeManager.GetSystemTheme() == Wpf.Ui.Appearance.SystemTheme.Dark);
-        SetBrush("TmBackground", dark ? "#202020" : "#F3F3F3");
-        SetBrush("TmBorder", dark ? "#3A3A3A" : "#D0D0D0");
-        SetBrush("TmForeground", dark ? "#FFFFFF" : "#1B1B1B");
-        SetBrush("TmSecondary", dark ? "#C5C5C5" : "#5F5F5F");
-        SetBrush("TmAccent", dark ? "#4CC2FF" : "#0067C0");
-        SetBrush("TmAttention", dark ? "#FCE100" : "#9D5D00");
+        ApplyBrushes();
     }
 
-    /// <summary>Sets the opacity of the whole window and whether mouse clicks pass through it.</summary>
-    public void ApplyOverlay(double opacity, bool clickThrough)
+    /// <summary>
+    /// Sets the opacity of the card (background and border brushes) and of the text (content), and whether mouse clicks pass through the window.
+    /// The window itself stays fully opaque so the text is not dimmed by the background setting.
+    /// </summary>
+    public void ApplyOverlay(double backgroundOpacity, double textOpacity, bool clickThrough)
     {
-        Opacity = Math.Clamp(opacity, ConfigData.MinTaskMonitorOpacity, ConfigData.MaxTaskMonitorOpacity);
+        _backgroundOpacity = Math.Clamp(backgroundOpacity, ConfigData.MinTaskMonitorBackgroundOpacity, ConfigData.MaxTaskMonitorBackgroundOpacity);
+        ContentRoot.Opacity = Math.Clamp(textOpacity, ConfigData.MinTaskMonitorTextOpacity, ConfigData.MaxTaskMonitorTextOpacity);
+        ApplyBrushes();
         _clickThrough = clickThrough;
         ApplyExtendedStyle();
     }
@@ -238,9 +240,23 @@ public partial class TaskMonitorWindow : Window
         Top = Math.Clamp(Top, SystemParameters.VirtualScreenTop, Math.Max(SystemParameters.VirtualScreenTop, bottom - Math.Min(height, MinVisible)));
     }
 
-    private void SetBrush(string key, string color)
+    /// <summary>The brushes are frozen and recreated on every change, so the background opacity is applied here too.</summary>
+    private void ApplyBrushes()
     {
-        SolidColorBrush brush = new((Color)ColorConverter.ConvertFromString(color));
+        // Never fully 0: with AllowsTransparency a pixel of alpha 0 is not hit-testable, so the window could no longer
+        // be dragged, resized or hovered. 1/255 is invisible but still counts as a hit.
+        double cardOpacity = Math.Max(_backgroundOpacity, 1.0 / 255);
+        SetBrush("TmBackground", _dark ? "#202020" : "#F3F3F3", cardOpacity);
+        SetBrush("TmBorder", _dark ? "#3A3A3A" : "#D0D0D0", cardOpacity);
+        SetBrush("TmForeground", _dark ? "#FFFFFF" : "#1B1B1B");
+        SetBrush("TmSecondary", _dark ? "#C5C5C5" : "#5F5F5F");
+        SetBrush("TmAccent", _dark ? "#4CC2FF" : "#0067C0");
+        SetBrush("TmAttention", _dark ? "#FCE100" : "#9D5D00");
+    }
+
+    private void SetBrush(string key, string color, double opacity = 1.0)
+    {
+        SolidColorBrush brush = new((Color)ColorConverter.ConvertFromString(color)) { Opacity = opacity };
         brush.Freeze();
         Resources[key] = brush;
     }

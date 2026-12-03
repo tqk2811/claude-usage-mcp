@@ -21,7 +21,7 @@
 
     <!-- Overlay: rounded, semi-transparent card; the whole window is dragged by any point. Preview event because the ScrollViewer marks MouseLeftButtonDown handled. -->
     <Border Background="{DynamicResource TmBackground}" BorderBrush="{DynamicResource TmBorder}" BorderThickness="1" CornerRadius="8">
-    <Grid Margin="0,8,0,8">
+    <Grid x:Name="ContentRoot" Margin="0,8,0,8">
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />

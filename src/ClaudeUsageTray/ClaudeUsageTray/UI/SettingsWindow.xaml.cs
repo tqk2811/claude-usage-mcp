@@ -118,8 +118,10 @@ public partial class SettingsWindow : FluentWindow
     {
         bool wasLoading = _loading;
         _loading = true;
-        OpacitySlider.Value = data.TaskMonitorOpacity;
-        OpacityText.Text = data.TaskMonitorOpacity.ToString("P0");
+        BackgroundOpacitySlider.Value = data.TaskMonitorBackgroundOpacity;
+        BackgroundOpacityText.Text = data.TaskMonitorBackgroundOpacity.ToString("P0");
+        TextOpacitySlider.Value = data.TaskMonitorTextOpacity;
+        TextOpacityText.Text = data.TaskMonitorTextOpacity.ToString("P0");
         ClickThroughBox.IsChecked = data.TaskMonitorClickThrough;
         AutoHideBox.IsChecked = data.TaskMonitorAutoHide;
         _loading = wasLoading;
@@ -270,14 +272,25 @@ public partial class SettingsWindow : FluentWindow
         => TrySave(c => c with { TaskMonitorEnabled = TaskMonitorToggle.IsChecked == true });
 
     /// <summary>Live: the overlay follows the slider while it is dragged.</summary>
-    private void OnOpacityChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    private void OnBackgroundOpacityChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        // XAML sets Minimum/Value inside InitializeComponent, which raises ValueChanged before OpacityText exists.
+        // XAML sets Minimum/Value inside InitializeComponent, which raises ValueChanged before BackgroundOpacityText exists.
         if (_loading || !IsInitialized)
             return;
         double value = Math.Round(e.NewValue, 2);
-        OpacityText.Text = value.ToString("P0");
-        TrySave(c => c with { TaskMonitorOpacity = value });
+        BackgroundOpacityText.Text = value.ToString("P0");
+        TrySave(c => c with { TaskMonitorBackgroundOpacity = value });
+    }
+
+    /// <summary>Live: the overlay text follows the slider while it is dragged.</summary>
+    private void OnTextOpacityChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        // Same guard as OnBackgroundOpacityChanged: raised during InitializeComponent before TextOpacityText exists.
+        if (_loading || !IsInitialized)
+            return;
+        double value = Math.Round(e.NewValue, 2);
+        TextOpacityText.Text = value.ToString("P0");
+        TrySave(c => c with { TaskMonitorTextOpacity = value });
     }
 
     private void OnClickThroughClick(object sender, RoutedEventArgs e)

@@ -94,10 +94,15 @@ public sealed class AppConfig
         TaskMonitorTop = double.IsFinite(data.TaskMonitorTop ?? 0) ? data.TaskMonitorTop : null,
         TaskMonitorWidth = data.TaskMonitorWidth is double w && double.IsFinite(w) ? Math.Max(w, ConfigData.MinTaskMonitorWidth) : null,
         TaskMonitorHeight = data.TaskMonitorHeight is double h && double.IsFinite(h) ? Math.Max(h, ConfigData.MinTaskMonitorHeight) : null,
-        TaskMonitorOpacity = double.IsFinite(data.TaskMonitorOpacity)
-            ? Math.Clamp(data.TaskMonitorOpacity, ConfigData.MinTaskMonitorOpacity, ConfigData.MaxTaskMonitorOpacity)
-            : ConfigData.DefaultTaskMonitorOpacity,
+        TaskMonitorBackgroundOpacity = ClampOrDefault(data.LegacyTaskMonitorOpacity ?? data.TaskMonitorBackgroundOpacity,
+            ConfigData.MinTaskMonitorBackgroundOpacity, ConfigData.MaxTaskMonitorBackgroundOpacity, ConfigData.DefaultTaskMonitorBackgroundOpacity),
+        TaskMonitorTextOpacity = ClampOrDefault(data.TaskMonitorTextOpacity,
+            ConfigData.MinTaskMonitorTextOpacity, ConfigData.MaxTaskMonitorTextOpacity, ConfigData.DefaultTaskMonitorTextOpacity),
+        LegacyTaskMonitorOpacity = null,
     };
+
+    private static double ClampOrDefault(double value, double min, double max, double fallback)
+        => double.IsFinite(value) ? Math.Clamp(value, min, max) : fallback;
 
     private static IconSettings Normalize(IconSettings icon)
     {
