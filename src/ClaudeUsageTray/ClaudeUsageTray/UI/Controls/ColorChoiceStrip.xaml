@@ -12,7 +12,8 @@
             <Style x:Key="SwatchStyle" TargetType="Button">
                 <Setter Property="Width" Value="28" />
                 <Setter Property="Height" Value="28" />
-                <Setter Property="Margin" Value="0,0,6,6" />
+                <!-- Even top/bottom margin so the swatch row lines up with the picker button and the hex box. -->
+                <Setter Property="Margin" Value="0,3,6,3" />
                 <Setter Property="Cursor" Value="Hand" />
                 <Setter Property="Template">
                     <Setter.Value>
@@ -27,8 +28,10 @@
             </Style>
         </Border.Resources>
         <DockPanel>
-            <!-- Opens the picker popup; the button face is the current color. -->
-            <Grid DockPanel.Dock="Left" Margin="0,0,10,0" VerticalAlignment="Center">
+            <TextBox x:Name="HexBox" DockPanel.Dock="Right" Width="100" VerticalAlignment="Center" MaxLength="7"
+                     ToolTip="{loc:Tr TaskMonitorCustomColorTip}" KeyDown="OnHexKeyDown" LostFocus="OnHexLostFocus" />
+            <!-- Next to the hex box: opens the picker popup; the button face is the current color. -->
+            <Grid DockPanel.Dock="Right" Margin="0,0,8,0" VerticalAlignment="Center">
                 <ToggleButton x:Name="PickerButton" Width="28" Height="28" Cursor="Hand" ToolTip="{loc:Tr TaskMonitorPickColorTip}"
                               BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1" Padding="0" Foreground="White">
                     <ToggleButton.Template>
@@ -51,8 +54,6 @@
                     </Border>
                 </Popup>
             </Grid>
-            <TextBox x:Name="HexBox" DockPanel.Dock="Right" Width="100" VerticalAlignment="Center" MaxLength="7"
-                     ToolTip="{loc:Tr TaskMonitorCustomColorTip}" KeyDown="OnHexKeyDown" LostFocus="OnHexLostFocus" />
             <WrapPanel x:Name="SwatchPanel" VerticalAlignment="Center" />
         </DockPanel>
     </Border>
