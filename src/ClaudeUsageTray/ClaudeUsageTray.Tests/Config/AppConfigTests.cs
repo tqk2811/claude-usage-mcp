@@ -200,4 +200,22 @@ public sealed class AppConfigTests : IDisposable
         Assert.Equal(400, reloaded.Current.TaskMonitorWidth);
         Assert.Equal(250, reloaded.Current.TaskMonitorHeight);
     }
+
+    [Fact]
+    public void FableIcon_HiddenByDefault_MissingOrNullKeyGetsDefault_AndSurvivesReload()
+    {
+        AppConfig config = NewConfig();
+        Assert.Equal(IconSettings.CreateFableDefault(), config.Current.Fable);
+        Assert.False(config.Current.Fable.Visible);
+
+        config.Update(c => c with { Fable = c.Fable with { Visible = true, LowThreshold = 30, HighThreshold = 10 } });
+        Assert.Equal(30, config.Current.Fable.HighThreshold); // clamped to low, like the other icons
+        AppConfig reloaded = new(config.FilePath);
+        reloaded.Load();
+        Assert.True(reloaded.Current.Fable.Visible);
+
+        File.WriteAllText(config.FilePath, "{ \"Fable\": null }");
+        reloaded.Load();
+        Assert.Equal(IconSettings.CreateFableDefault(), reloaded.Current.Fable);
+    }
 }

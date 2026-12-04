@@ -90,6 +90,7 @@ public sealed class AppConfig
         McpPort = Math.Clamp(data.McpPort, ConfigData.MinMcpPort, ConfigData.MaxMcpPort),
         Session = Normalize(data.Session ?? new IconSettings()),
         Weekly = Normalize(data.Weekly ?? IconSettings.CreateWeeklyDefault()),
+        Fable = Normalize(data.Fable ?? IconSettings.CreateFableDefault()),
         TaskMonitorLeft = double.IsFinite(data.TaskMonitorLeft ?? 0) ? data.TaskMonitorLeft : null,
         TaskMonitorTop = double.IsFinite(data.TaskMonitorTop ?? 0) ? data.TaskMonitorTop : null,
         TaskMonitorWidth = data.TaskMonitorWidth is double w && double.IsFinite(w) ? Math.Max(w, ConfigData.MinTaskMonitorWidth) : null,

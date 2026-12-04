@@ -9,6 +9,7 @@
   <data name="TrayExit" xml:space="preserve"><value>Exit</value></data>
   <data name="LabelSession" xml:space="preserve"><value>5-hour session</value></data>
   <data name="LabelWeekly" xml:space="preserve"><value>Weekly (all models)</value></data>
+  <data name="LabelFable" xml:space="preserve"><value>Fable weekly</value></data>
   <data name="TipUsage" xml:space="preserve"><value>{0}: {1}% used, resets {2} (in {3})</value></data>
   <data name="TipUsageNoReset" xml:space="preserve"><value>{0}: {1}% used</value></data>
   <data name="TipStale" xml:space="preserve"><value>(stale)</value></data>
@@ -26,6 +27,8 @@
   <data name="IconsHeader" xml:space="preserve"><value>Tray icons</value></data>
   <data name="SessionIconHeader" xml:space="preserve"><value>5-hour session icon</value></data>
   <data name="WeeklyIconHeader" xml:space="preserve"><value>Weekly icon</value></data>
+  <data name="FableIconHeader" xml:space="preserve"><value>Fable weekly icon</value></data>
+  <data name="ShowFableIcon" xml:space="preserve"><value>Show Fable weekly usage</value></data>
   <data name="ShowIcon" xml:space="preserve"><value>Show in the tray</value></data>
   <data name="LowThreshold" xml:space="preserve"><value>Mid color from (%)</value></data>
   <data name="HighThreshold" xml:space="preserve"><value>High color from (%)</value></data>

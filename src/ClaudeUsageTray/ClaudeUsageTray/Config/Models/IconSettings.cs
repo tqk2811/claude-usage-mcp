@@ -31,4 +31,13 @@ public sealed record IconSettings
         MidColor = "#FFA78BFA",
         HighColor = "#FFF472B6",
     };
+
+    /// <summary>Fable weekly icon defaults: hidden (opt-in), teal/orange/rose to tell it apart from the other two.</summary>
+    public static IconSettings CreateFableDefault() => new()
+    {
+        Visible = false,
+        LowColor = "#FF2DD4BF",
+        MidColor = "#FFFB923C",
+        HighColor = "#FFE11D48",
+    };
 }

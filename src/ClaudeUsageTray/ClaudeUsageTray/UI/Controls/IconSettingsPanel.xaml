@@ -16,7 +16,7 @@
                 <StackPanel Grid.Column="1" Orientation="Horizontal">
                     <ui:Button Content="{loc:Tr ResetColors}" Icon="{ui:SymbolIcon ArrowReset24}" Margin="0,0,16,0"
                                Click="OnResetClick" />
-                    <TextBlock Text="{loc:Tr ShowIcon}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <TextBlock x:Name="VisibleText" Text="{loc:Tr ShowIcon}" VerticalAlignment="Center" Margin="0,0,8,0" />
                     <ui:ToggleSwitch x:Name="VisibleToggle" Click="OnVisibleClick" />
                 </StackPanel>
             </Grid>

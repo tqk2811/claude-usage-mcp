@@ -50,6 +50,8 @@ public partial class SettingsWindow : FluentWindow
         WeeklyPanel.Bind(config, UsageIconKind.Weekly, "WeeklyIconHeader");
         SessionPanel.Saved += OnPanelSaved;
         WeeklyPanel.Saved += OnPanelSaved;
+        FablePanel.Bind(config, UsageIconKind.Fable, "FableIconHeader", "ShowFableIcon");
+        FablePanel.Saved += OnPanelSaved;
         IntervalBox.Value = config.Current.RefreshSeconds;
         AutoStartToggle.IsChecked = _autoStart.IsEnabled;
         LanguageBox.ItemsSource = LocalizationManager.SupportedCultures;

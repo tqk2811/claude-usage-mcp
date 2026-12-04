@@ -47,6 +47,9 @@ public sealed record ConfigData
 
     public IconSettings Weekly { get; set; } = IconSettings.CreateWeeklyDefault();
 
+    /// <summary>Fable weekly icon; hidden by default and always shown after the session/weekly icons.</summary>
+    public IconSettings Fable { get; set; } = IconSettings.CreateFableDefault();
+
     /// <summary>Port of the MCP HTTP server (<c>http://127.0.0.1:&lt;port&gt;/mcp</c>) the tray runs.</summary>
     public int McpPort { get; set; } = DefaultMcpPort;
 

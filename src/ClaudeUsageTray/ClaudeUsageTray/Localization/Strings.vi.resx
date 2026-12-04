@@ -9,6 +9,7 @@
   <data name="TrayExit" xml:space="preserve"><value>Thoát</value></data>
   <data name="LabelSession" xml:space="preserve"><value>Phiên 5 giờ</value></data>
   <data name="LabelWeekly" xml:space="preserve"><value>Tuần (mọi model)</value></data>
+  <data name="LabelFable" xml:space="preserve"><value>Tuần (Fable)</value></data>
   <data name="TipUsage" xml:space="preserve"><value>{0}: đã dùng {1}%, đặt lại {2} (còn {3})</value></data>
   <data name="TipUsageNoReset" xml:space="preserve"><value>{0}: đã dùng {1}%</value></data>
   <data name="TipStale" xml:space="preserve"><value>(dữ liệu cũ)</value></data>
@@ -26,6 +27,8 @@
   <data name="IconsHeader" xml:space="preserve"><value>Biểu tượng khay hệ thống</value></data>
   <data name="SessionIconHeader" xml:space="preserve"><value>Biểu tượng phiên 5 giờ</value></data>
   <data name="WeeklyIconHeader" xml:space="preserve"><value>Biểu tượng tuần</value></data>
+  <data name="FableIconHeader" xml:space="preserve"><value>Biểu tượng tuần Fable</value></data>
+  <data name="ShowFableIcon" xml:space="preserve"><value>Hiện hạn mức tuần Fable</value></data>
   <data name="ShowIcon" xml:space="preserve"><value>Hiện trên khay</value></data>
   <data name="LowThreshold" xml:space="preserve"><value>Màu giữa từ (%)</value></data>
   <data name="HighThreshold" xml:space="preserve"><value>Màu cao từ (%)</value></data>

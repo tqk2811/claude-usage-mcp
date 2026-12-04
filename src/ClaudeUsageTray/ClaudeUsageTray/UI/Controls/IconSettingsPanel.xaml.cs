@@ -22,17 +22,23 @@ public partial class IconSettingsPanel : UserControl
     /// <summary>Raised after a change was saved (or failed to save, with the exception).</summary>
     public event EventHandler<Exception?>? Saved;
 
-    public void Bind(AppConfig config, UsageIconKind kind, string titleKey)
+    /// <param name="visibleKey">Resource key of the label next to the visibility toggle; <c>null</c> = <c>ShowIcon</c>.</param>
+    public void Bind(AppConfig config, UsageIconKind kind, string titleKey, string? visibleKey = null)
     {
         _config = config;
         _kind = kind;
-        TitleText.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding($"[{titleKey}]")
+        BindText(TitleText, titleKey);
+        if (visibleKey is not null)
+            BindText(VisibleText, visibleKey);
+        Reload();
+    }
+
+    private static void BindText(TextBlock target, string key)
+        => target.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding($"[{key}]")
         {
             Source = LocalizationManager.Instance,
             Mode = System.Windows.Data.BindingMode.OneWay,
         });
-        Reload();
-    }
 
     public void Reload()
     {
@@ -48,7 +54,14 @@ public partial class IconSettingsPanel : UserControl
         _loading = false;
     }
 
-    private IconSettings Current => _kind == UsageIconKind.Session ? _config!.Current.Session : _config!.Current.Weekly;
+    private IconSettings Current => Get(_config!.Current);
+
+    private IconSettings Get(ConfigData c) => _kind switch
+    {
+        UsageIconKind.Session => c.Session,
+        UsageIconKind.Fable => c.Fable,
+        _ => c.Weekly,
+    };
 
     private void OnVisibleClick(object sender, RoutedEventArgs e)
         => Change(s => s with { Visible = VisibleToggle.IsChecked == true });
@@ -80,7 +93,12 @@ public partial class IconSettingsPanel : UserControl
 
     private void ResetToDefaults() => Change(s =>
     {
-        IconSettings defaults = _kind == UsageIconKind.Session ? new IconSettings() : IconSettings.CreateWeeklyDefault();
+        IconSettings defaults = _kind switch
+        {
+            UsageIconKind.Session => new IconSettings(),
+            UsageIconKind.Fable => IconSettings.CreateFableDefault(),
+            _ => IconSettings.CreateWeeklyDefault(),
+        };
         return defaults with { Visible = s.Visible };
     });
 
@@ -93,10 +111,12 @@ public partial class IconSettingsPanel : UserControl
         {
             _config.Update(c =>
             {
+                IconSettings next = change(Get(c));
+                if (_kind == UsageIconKind.Fable)
+                    return c with { Fable = next }; // opt-in: may always be hidden
                 bool isSession = _kind == UsageIconKind.Session;
-                IconSettings next = change(isSession ? c.Session : c.Weekly);
                 IconSettings other = isSession ? c.Weekly : c.Session;
-                // At least one icon stays shown, otherwise the tray app has nothing to click.
+                // At least one of session/weekly stays shown, otherwise the tray app may have nothing to click.
                 if (!next.Visible && !other.Visible)
                     next = next with { Visible = true };
                 return isSession ? c with { Session = next } : c with { Weekly = next };

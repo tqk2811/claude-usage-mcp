@@ -173,14 +173,16 @@ public sealed class UsageTrayController : IDisposable
         ConfigData config = _config.Current;
         List<UsageWindow> windows = Latest is null ? [] : UsageFormatter.Summarize(Latest.Data);
         int size = NumberIconRenderer.SystemIconSize;
+        // The Fable icon is opt-in and always last, whatever the order setting.
         UsageIconKind[] visible = (config.IconOrder == IconOrder.WeeklyFirst ? _weeklyFirst : _sessionFirst)
-            .Where(kind => (kind == UsageIconKind.Session ? config.Session : config.Weekly).Visible)
+            .Append(UsageIconKind.Fable)
+            .Where(kind => SettingsOf(config, kind).Visible)
             .ToArray();
         for (int i = 0; i < visible.Length; i++)
         {
             uint slot = (uint)(i + 1);
             UsageIconKind kind = visible[i];
-            IconSettings settings = kind == UsageIconKind.Session ? config.Session : config.Weekly;
+            IconSettings settings = SettingsOf(config, kind);
             (string text, uint color, string tip) = Describe(kind, settings, windows);
             uint background = ColorHexHelper.Parse(settings.BackgroundColor, 0);
             string key = string.Join('|', text, color, background, size, tip, config.FontFamily, config.FontBold);
@@ -204,6 +206,13 @@ public sealed class UsageTrayController : IDisposable
         NumberIconRenderer.DestroyIconHandle(current.Icon);
     }
 
+    private static IconSettings SettingsOf(ConfigData config, UsageIconKind kind) => kind switch
+    {
+        UsageIconKind.Session => config.Session,
+        UsageIconKind.Fable => config.Fable,
+        _ => config.Weekly,
+    };
+
     private (string Text, uint Color, string Tip) Describe(UsageIconKind kind, IconSettings settings, List<UsageWindow> windows)
     {
         LocalizationManager loc = LocalizationManager.Instance;
@@ -211,12 +220,22 @@ public sealed class UsageTrayController : IDisposable
         uint low = ColorHexHelper.Parse(settings.LowColor, ColorHexHelper.Parse(defaults.LowColor, 0));
         uint mid = ColorHexHelper.Parse(settings.MidColor, ColorHexHelper.Parse(defaults.MidColor, 0));
         uint high = ColorHexHelper.Parse(settings.HighColor, ColorHexHelper.Parse(defaults.HighColor, 0));
-        string label = loc[kind == UsageIconKind.Session ? "LabelSession" : "LabelWeekly"];
+        string label = loc[kind switch
+        {
+            UsageIconKind.Session => "LabelSession",
+            UsageIconKind.Fable => "LabelFable",
+            _ => "LabelWeekly",
+        }];
 
         if (LastError is not null)
             return ("!", high, loc.Format("TipError", label, LastError));
 
-        string apiKey = kind == UsageIconKind.Session ? UsageFormatter.SessionKey : UsageFormatter.WeeklyKey;
+        string apiKey = kind switch
+        {
+            UsageIconKind.Session => UsageFormatter.SessionKey,
+            UsageIconKind.Fable => UsageFormatter.FableWeeklyKey,
+            _ => UsageFormatter.WeeklyKey,
+        };
         UsageWindow? window = windows.FirstOrDefault(x => x.Key == apiKey);
         if (window is null)
             return ("?", mid, loc.Format("TipNoData", label));
