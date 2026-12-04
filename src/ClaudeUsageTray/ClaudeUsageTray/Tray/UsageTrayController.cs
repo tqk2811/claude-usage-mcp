@@ -13,7 +13,7 @@ using ClaudeUsageTray.Usage.Models;
 namespace ClaudeUsageTray.Tray;
 
 /// <summary>
-/// Keeps the two tray icons up to date: a <see cref="System.Threading.Timer"/> fetches usage on the thread pool every
+/// Keeps the tray icons up to date: a <see cref="System.Threading.Timer"/> fetches usage on the thread pool every
 /// <see cref="ConfigData.RefreshSeconds"/>, results are marshalled to the dispatcher (tray window thread) where the
 /// icons are re-rendered. Owns the icon handles it creates; does not own the config/provider/host/renderer.
 /// All members except <see cref="RefreshNow"/> must be called on the dispatcher thread.
@@ -21,9 +21,6 @@ namespace ClaudeUsageTray.Tray;
 /// </summary>
 public sealed class UsageTrayController : IDisposable
 {
-    private static readonly UsageIconKind[] _sessionFirst = [UsageIconKind.Session, UsageIconKind.Weekly];
-    private static readonly UsageIconKind[] _weeklyFirst = [UsageIconKind.Weekly, UsageIconKind.Session];
-
     private readonly AppConfig _config;
     private readonly UsageProvider _usage;
     private readonly TrayIconHost _host;
@@ -173,9 +170,7 @@ public sealed class UsageTrayController : IDisposable
         ConfigData config = _config.Current;
         List<UsageWindow> windows = Latest is null ? [] : UsageFormatter.Summarize(Latest.Data);
         int size = NumberIconRenderer.SystemIconSize;
-        // The Fable icon is opt-in and always last, whatever the order setting.
-        UsageIconKind[] visible = (config.IconOrder == IconOrder.WeeklyFirst ? _weeklyFirst : _sessionFirst)
-            .Append(UsageIconKind.Fable)
+        UsageIconKind[] visible = config.IconKindOrder
             .Where(kind => SettingsOf(config, kind).Visible)
             .ToArray();
         for (int i = 0; i < visible.Length; i++)

@@ -251,10 +251,7 @@
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                             </StackPanel>
                         </ui:CardControl.Header>
-                        <ComboBox x:Name="OrderBox" MinWidth="160" SelectionChanged="OnOrderChanged">
-                            <ComboBoxItem Tag="SessionFirst" Content="{loc:Tr OrderSessionFirst}" />
-                            <ComboBoxItem Tag="WeeklyFirst" Content="{loc:Tr OrderWeeklyFirst}" />
-                        </ComboBox>
+                        <controls:IconOrderStrip x:Name="OrderStrip" />
                     </ui:CardControl>
                     <ui:CardControl Margin="0,0,0,4">
                         <ui:CardControl.Icon>

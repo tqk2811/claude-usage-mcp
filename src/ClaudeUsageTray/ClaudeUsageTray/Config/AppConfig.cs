@@ -2,6 +2,7 @@ using System.Text.Json;
 using ClaudeUsageTray.Config.Enums;
 using ClaudeUsageTray.Config.Models;
 using ClaudeUsageTray.Helpers;
+using ClaudeUsageTray.Tray.Enums;
 
 namespace ClaudeUsageTray.Config;
 
@@ -84,7 +85,7 @@ public sealed class AppConfig
     private static ConfigData Normalize(ConfigData data) => data with
     {
         Theme = Enum.IsDefined(data.Theme) ? data.Theme : ThemeMode.System,
-        IconOrder = Enum.IsDefined(data.IconOrder) ? data.IconOrder : IconOrder.SessionFirst,
+        IconOrder = NormalizeIconOrder(data.IconOrder),
         FontFamily = string.IsNullOrWhiteSpace(data.FontFamily) ? ConfigData.DefaultFontFamily : data.FontFamily.Trim(),
         RefreshSeconds = Math.Clamp(data.RefreshSeconds, ConfigData.MinRefreshSeconds, ConfigData.MaxRefreshSeconds),
         McpPort = Math.Clamp(data.McpPort, ConfigData.MinMcpPort, ConfigData.MaxMcpPort),
@@ -105,6 +106,30 @@ public sealed class AppConfig
         TaskMonitorTextColor = ClaudeUsageTray.UI.Helpers.TaskMonitorColors.Normalize(data.TaskMonitorTextColor) ?? ConfigData.DefaultTaskMonitorTextColor,
         LegacyTaskMonitorOpacity = null,
     };
+
+    /// <summary>
+    /// Every <see cref="UsageIconKind"/> exactly once: known names in the given order (case-insensitive, duplicates
+    /// dropped), then the missing ones in <see cref="ConfigData.DefaultIconOrder"/>. The pre-list config stored a single
+    /// <c>"SessionFirst"</c>/<c>"WeeklyFirst"</c> string under the same key; it is read as a one-item array (see
+    /// <see cref="IconOrderJsonConverter"/>), so <c>WeeklyFirst</c> becomes Weekly, Session, Fable.
+    /// </summary>
+    public static string[] NormalizeIconOrder(IEnumerable<string>? names)
+    {
+        List<UsageIconKind> order = [];
+        foreach (string? name in names ?? [])
+        {
+            UsageIconKind[] kinds = name switch
+            {
+                "WeeklyFirst" => [UsageIconKind.Weekly, UsageIconKind.Session],
+                "SessionFirst" => [UsageIconKind.Session, UsageIconKind.Weekly],
+                _ => Enum.TryParse(name, true, out UsageIconKind kind) && Enum.IsDefined(kind)
+                    && !int.TryParse(name, out _) ? [kind] : [],
+            };
+            order.AddRange(kinds.Where(k => !order.Contains(k)));
+        }
+        order.AddRange(ConfigData.DefaultIconOrder.Where(k => !order.Contains(k)));
+        return order.Select(x => x.ToString()).ToArray();
+    }
 
     private static double ClampOrDefault(double value, double min, double max, double fallback)
         => double.IsFinite(value) ? Math.Clamp(value, min, max) : fallback;

@@ -73,9 +73,9 @@ Dùng cài đặt mặc định.</value></data>
   <data name="IconOrderHeader" xml:space="preserve"><value>Thứ tự biểu tượng</value></data>
   <data name="ResetColors" xml:space="preserve"><value>Khôi phục mặc định</value></data>
   <data name="ResetColorsConfirm" xml:space="preserve"><value>Khôi phục ngưỡng và màu của biểu tượng này về mặc định?</value></data>
-  <data name="IconOrderDescription" xml:space="preserve"><value>Số nào hiện ở biểu tượng bên trái, số nào ở bên phải</value></data>
-  <data name="OrderSessionFirst" xml:space="preserve"><value>Phiên trước</value></data>
-  <data name="OrderWeeklyFirst" xml:space="preserve"><value>Tuần trước</value></data>
+  <data name="IconOrderDescription" xml:space="preserve"><value>Kéo thẻ bằng tay nắm, hoặc bấm Alt+Trái/Alt+Phải trên thẻ, để đặt thứ tự trái sang phải của các biểu tượng trên khay; thẻ mờ là biểu tượng đang ẩn</value></data>
+  <data name="IconOrderChipTip" xml:space="preserve"><value>Vị trí {0} trên {1}</value></data>
+  <data name="IconOrderKeyboardHint" xml:space="preserve"><value>Alt+Trái hoặc Alt+Phải để dời biểu tượng này</value></data>
   <data name="FontHeader" xml:space="preserve"><value>Phông chữ số trên khay</value></data>
   <data name="FontBold" xml:space="preserve"><value>Đậm</value></data>
   <data name="TrayTaskMonitor" xml:space="preserve"><value>Theo dõi task</value></data>

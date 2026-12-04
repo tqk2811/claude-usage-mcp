@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using ClaudeUsageTray.Config.Enums;
+using ClaudeUsageTray.Tray.Enums;
 
 namespace ClaudeUsageTray.Config.Models;
 
@@ -35,8 +36,20 @@ public sealed record ConfigData
     /// <summary>Not below 30s: the usage value is cached for 30s anyway.</summary>
     public int RefreshSeconds { get; set; } = 60;
 
-    /// <summary>Applied by re-adding both icons; the user dragging an icon in the tray can override it.</summary>
-    public IconOrder IconOrder { get; set; } = IconOrder.SessionFirst;
+    /// <summary>
+    /// Left-to-right order of the tray icons as <see cref="UsageIconKind"/> names, every kind exactly once (hidden ones
+    /// too, so their place is kept). Strings, not the enum, so an unknown name is dropped instead of breaking the file.
+    /// </summary>
+    [JsonConverter(typeof(IconOrderJsonConverter))]
+    public string[] IconOrder { get; set; } = DefaultIconOrder.Select(x => x.ToString()).ToArray();
+
+    /// <summary>Order used for missing kinds and for configs without an order.</summary>
+    public static readonly UsageIconKind[] DefaultIconOrder = [UsageIconKind.Session, UsageIconKind.Weekly, UsageIconKind.Fable];
+
+    /// <summary><see cref="IconOrder"/> parsed; valid after <see cref="AppConfig"/> normalised it.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<UsageIconKind> IconKindOrder
+        => IconOrder.Select(x => Enum.TryParse(x, out UsageIconKind kind) ? kind : (UsageIconKind?)null).OfType<UsageIconKind>().ToArray();
 
     /// <summary>GDI face name of the tray number; Segoe UI when not installed.</summary>
     public string FontFamily { get; set; } = DefaultFontFamily;

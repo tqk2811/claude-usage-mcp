@@ -57,7 +57,8 @@ public partial class SettingsWindow : FluentWindow
         LanguageBox.ItemsSource = LocalizationManager.SupportedCultures;
         LanguageBox.SelectedItem = LocalizationManager.SupportedCultures.First(x => x.Name == LocalizationManager.Instance.Culture.Name);
         ThemeBox.SelectedItem = ThemeBox.Items.Cast<ComboBoxItem>().First(x => (string)x.Tag == config.Current.Theme.ToString());
-        OrderBox.SelectedItem = OrderBox.Items.Cast<ComboBoxItem>().First(x => (string)x.Tag == config.Current.IconOrder.ToString());
+        ShowIconOrder();
+        OrderStrip.OrderChanged += OnOrderChanged;
         List<string> fonts = System.Windows.Media.Fonts.SystemFontFamilies.Select(x => x.Source)
             .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase).ToList();
         if (!fonts.Contains(config.Current.FontFamily, StringComparer.OrdinalIgnoreCase))
@@ -114,6 +115,19 @@ public partial class SettingsWindow : FluentWindow
     {
         TaskMonitorToggle.IsChecked = _config.Current.TaskMonitorEnabled;
         ShowOverlaySettings(_config.Current);
+        ShowIconOrder();
+    }
+
+    /// <summary>Also follows icon visibility (hidden icons are dimmed in the strip).</summary>
+    private void ShowIconOrder()
+    {
+        Config.Models.ConfigData c = _config.Current;
+        OrderStrip.SetItems(c.IconKindOrder, kind => kind switch
+        {
+            UsageIconKind.Session => c.Session.Visible,
+            UsageIconKind.Fable => c.Fable.Visible,
+            _ => c.Weekly.Visible,
+        });
     }
 
     /// <summary>Shows the overlay options without writing them back (the controls raise their events while being set).</summary>
@@ -260,12 +274,8 @@ public partial class SettingsWindow : FluentWindow
         TrySave(c => c with { Theme = mode });
     }
 
-    private void OnOrderChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_loading || OrderBox.SelectedItem is not ComboBoxItem { Tag: string tag } || !Enum.TryParse(tag, out IconOrder order))
-            return;
-        TrySave(c => c with { IconOrder = order });
-    }
+    private void OnOrderChanged(object? sender, IReadOnlyList<UsageIconKind> order)
+        => TrySave(c => c with { IconOrder = order.Select(x => x.ToString()).ToArray() });
 
     private void OnFontChanged(object sender, SelectionChangedEventArgs e)
     {

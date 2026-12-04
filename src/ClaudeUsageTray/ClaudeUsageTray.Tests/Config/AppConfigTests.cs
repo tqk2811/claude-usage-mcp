@@ -218,4 +218,35 @@ public sealed class AppConfigTests : IDisposable
         reloaded.Load();
         Assert.Equal(IconSettings.CreateFableDefault(), reloaded.Current.Fable);
     }
+
+    [Theory]
+    [InlineData("{}", "Session,Weekly,Fable")]
+    [InlineData("{ \"IconOrder\": \"SessionFirst\" }", "Session,Weekly,Fable")]
+    [InlineData("{ \"IconOrder\": \"WeeklyFirst\" }", "Weekly,Session,Fable")]
+    [InlineData("{ \"IconOrder\": \"Bogus\" }", "Session,Weekly,Fable")]
+    [InlineData("{ \"IconOrder\": null }", "Session,Weekly,Fable")]
+    [InlineData("{ \"IconOrder\": [\"Fable\", \"Weekly\", \"Session\"] }", "Fable,Weekly,Session")]
+    [InlineData("{ \"IconOrder\": [\"fable\", \"Fable\", \"Nope\", 3, \"2\", null] }", "Fable,Session,Weekly")]
+    [InlineData("{ \"IconOrder\": [\"Weekly\"] }", "Weekly,Session,Fable")]
+    public void Load_IconOrder_MigratesOldEnumAndNormalises(string json, string expected)
+    {
+        AppConfig config = NewConfig();
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(config.FilePath, json);
+        config.Load();
+        Assert.Equal(expected, string.Join(',', config.Current.IconOrder));
+        Assert.Equal(expected, string.Join(',', config.Current.IconKindOrder));
+    }
+
+    [Fact]
+    public void IconOrder_IsSavedAsArray_AndSurvivesReload()
+    {
+        AppConfig config = NewConfig();
+        config.Update(c => c with { IconOrder = ["Fable", "Session", "Session"] });
+        Assert.Equal(["Fable", "Session", "Weekly"], config.Current.IconOrder);
+        Assert.Contains("\"Fable\",", File.ReadAllText(config.FilePath));
+        AppConfig reloaded = new(config.FilePath);
+        reloaded.Load();
+        Assert.Equal(["Fable", "Session", "Weekly"], reloaded.Current.IconOrder);
+    }
 }

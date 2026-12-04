@@ -73,9 +73,9 @@ Starting with default settings.</value></data>
   <data name="IconOrderHeader" xml:space="preserve"><value>Icon order</value></data>
   <data name="ResetColors" xml:space="preserve"><value>Reset to defaults</value></data>
   <data name="ResetColorsConfirm" xml:space="preserve"><value>Reset thresholds and colors of this icon to the defaults?</value></data>
-  <data name="IconOrderDescription" xml:space="preserve"><value>Which number shows in the left icon and which in the right one</value></data>
-  <data name="OrderSessionFirst" xml:space="preserve"><value>Session first</value></data>
-  <data name="OrderWeeklyFirst" xml:space="preserve"><value>Weekly first</value></data>
+  <data name="IconOrderDescription" xml:space="preserve"><value>Drag a chip by its handle, or press Alt+Left/Alt+Right on it, to set the left-to-right order of the tray icons; dimmed icons are hidden</value></data>
+  <data name="IconOrderChipTip" xml:space="preserve"><value>Position {0} of {1}</value></data>
+  <data name="IconOrderKeyboardHint" xml:space="preserve"><value>Alt+Left or Alt+Right moves this icon</value></data>
   <data name="FontHeader" xml:space="preserve"><value>Tray number font</value></data>
   <data name="FontBold" xml:space="preserve"><value>Bold</value></data>
   <data name="TrayTaskMonitor" xml:space="preserve"><value>Task monitor</value></data>
