@@ -17,7 +17,8 @@ public sealed class SessionItem : ObservableObject
     public SessionItem(ClaudeSession session, DateTimeOffset now, TimeZoneInfo zone)
     {
         Cwd = session.Cwd ?? "";
-        string trimmed = Cwd.TrimEnd('\\', '/');
+        // Named after the git root, not the current folder: a `cd` into a subfolder must not rename the session.
+        string trimmed = ProjectRoot.Find(Cwd).TrimEnd('\\', '/');
         string name = Path.GetFileName(trimmed);
         Name = name.Length > 0 ? name : trimmed.Length > 0 ? trimmed : LocalizationManager.Instance["TaskMonitorUnknownFolder"];
         MainState = session.MainState;
