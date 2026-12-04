@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -13,7 +13,7 @@ namespace ClaudeUsageTray.UI.Controls;
 
 /// <summary>
 /// Horizontal strip of one chip per tray icon; left to right = order of the icons in the tray. A chip is dragged by
-/// the grip at its start (a bar marks where it will land) or moved with Alt+Left/Alt+Right while focused.
+/// the grip along its top (a bar marks where it will land) or moved with Alt+Left/Alt+Right while focused.
 /// Hidden icons stay in the strip, dimmed, so their place is kept. Changes are reported by <see cref="OrderChanged"/>.
 /// </summary>
 public sealed class IconOrderStrip : Border
@@ -69,17 +69,17 @@ public sealed class IconOrderStrip : Border
         string labelKey = LabelKey(kind);
         Border grip = new()
         {
-            Child = new SymbolIcon { Symbol = SymbolRegular.ReOrderDotsVertical24, FontSize = 16 },
-            Margin = new Thickness(0, 0, 6, 0),
-            Cursor = Cursors.SizeWE,
+            Child = new SymbolIcon { Symbol = SymbolRegular.ReOrderDotsHorizontal24, FontSize = 16 },
+            Padding = new Thickness(0, 0, 0, 2),
+            Cursor = Cursors.SizeAll, // move cursor: the chip is moved, not resized
             Background = Brushes.Transparent, // hit-testable between the dots
-            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Stretch, // the whole top strip of the chip grabs
         };
         grip.MouseMove += (_, e) => OnGripMove(e);
         grip.MouseLeftButtonUp += (_, e) => OnGripUp(grip, e);
         grip.LostMouseCapture += (_, _) => CancelDrag();
 
-        TextBlock label = new() { VerticalAlignment = VerticalAlignment.Center };
+        TextBlock label = new() { HorizontalAlignment = HorizontalAlignment.Center };
         label.SetBinding(TextBlock.TextProperty, new Binding($"[{labelKey}]")
         {
             Source = LocalizationManager.Instance,
@@ -87,10 +87,10 @@ public sealed class IconOrderStrip : Border
         });
         Border chip = new()
         {
-            Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { grip, label } },
-            Padding = new Thickness(8, 4, 12, 4),
+            Child = new StackPanel { Children = { grip, label } }, // grip on top, label below
+            Padding = new Thickness(12, 2, 12, 6),
             Margin = new Thickness(0, 0, 8, 0),
-            CornerRadius = new CornerRadius(12),
+            CornerRadius = new CornerRadius(8),
             BorderThickness = new Thickness(1),
             Opacity = RestOpacity(shown),
             Tag = shown,
