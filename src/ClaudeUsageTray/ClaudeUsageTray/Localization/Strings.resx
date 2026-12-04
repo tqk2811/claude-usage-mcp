@@ -36,7 +36,7 @@
   <data name="MidColor" xml:space="preserve"><value>Mid</value></data>
   <data name="HighColor" xml:space="preserve"><value>High</value></data>
   <data name="BackgroundColor" xml:space="preserve"><value>Background</value></data>
-  <data name="BothHiddenHint" xml:space="preserve"><value>Both icons are hidden: launch the app again to open these settings.</value></data>
+  <data name="BothHiddenHint" xml:space="preserve"><value>All icons are hidden: launch the app again to open these settings.</value></data>
   <data name="RefreshHeader" xml:space="preserve"><value>Refresh interval (seconds)</value></data>
   <data name="RefreshDescription" xml:space="preserve"><value>How often the icons are updated; at least 30 seconds</value></data>
   <data name="GeneralHeader" xml:space="preserve"><value>General</value></data>

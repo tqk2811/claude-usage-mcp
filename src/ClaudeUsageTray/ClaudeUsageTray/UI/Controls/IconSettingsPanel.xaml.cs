@@ -102,6 +102,11 @@ public partial class IconSettingsPanel : UserControl
         return defaults with { Visible = s.Visible };
     });
 
+    private bool AnyOtherVisible(ConfigData c)
+        => (_kind != UsageIconKind.Session && c.Session.Visible)
+            || (_kind != UsageIconKind.Weekly && c.Weekly.Visible)
+            || (_kind != UsageIconKind.Fable && c.Fable.Visible);
+
     private void Change(Func<IconSettings, IconSettings> change)
     {
         if (_loading || _config is null)
@@ -112,14 +117,15 @@ public partial class IconSettingsPanel : UserControl
             _config.Update(c =>
             {
                 IconSettings next = change(Get(c));
-                if (_kind == UsageIconKind.Fable)
-                    return c with { Fable = next }; // opt-in: may always be hidden
-                bool isSession = _kind == UsageIconKind.Session;
-                IconSettings other = isSession ? c.Weekly : c.Session;
-                // At least one of session/weekly stays shown, otherwise the tray app may have nothing to click.
-                if (!next.Visible && !other.Visible)
+                // At least one icon stays shown, otherwise the tray app may have nothing to click.
+                if (!next.Visible && !AnyOtherVisible(c))
                     next = next with { Visible = true };
-                return isSession ? c with { Session = next } : c with { Weekly = next };
+                return _kind switch
+                {
+                    UsageIconKind.Session => c with { Session = next },
+                    UsageIconKind.Weekly => c with { Weekly = next },
+                    _ => c with { Fable = next },
+                };
             });
         }
         catch (Exception ex)

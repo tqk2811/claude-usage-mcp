@@ -196,7 +196,7 @@ public partial class SettingsWindow : FluentWindow
     }
 
     private void UpdateBothHidden()
-        => BothHiddenText.Visibility = !_config.Current.Session.Visible && !_config.Current.Weekly.Visible
+        => BothHiddenText.Visibility = !_config.Current.Session.Visible && !_config.Current.Weekly.Visible && !_config.Current.Fable.Visible
             ? Visibility.Visible
             : Visibility.Collapsed;
 

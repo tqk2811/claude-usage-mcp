@@ -36,7 +36,7 @@
   <data name="MidColor" xml:space="preserve"><value>Giữa</value></data>
   <data name="HighColor" xml:space="preserve"><value>Cao</value></data>
   <data name="BackgroundColor" xml:space="preserve"><value>Nền</value></data>
-  <data name="BothHiddenHint" xml:space="preserve"><value>Cả hai biểu tượng đang ẩn: chạy lại ứng dụng để mở cài đặt này.</value></data>
+  <data name="BothHiddenHint" xml:space="preserve"><value>Tất cả biểu tượng đang ẩn: chạy lại ứng dụng để mở cài đặt này.</value></data>
   <data name="RefreshHeader" xml:space="preserve"><value>Chu kỳ làm mới (giây)</value></data>
   <data name="RefreshDescription" xml:space="preserve"><value>Bao lâu cập nhật biểu tượng một lần; tối thiểu 30 giây</value></data>
   <data name="GeneralHeader" xml:space="preserve"><value>Chung</value></data>
