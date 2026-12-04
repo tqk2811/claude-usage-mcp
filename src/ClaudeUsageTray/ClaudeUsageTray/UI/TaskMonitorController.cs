@@ -209,8 +209,13 @@ public sealed class TaskMonitorController : IDisposable
         if (_window is not { } window)
             return;
         bool show = ShouldShow(_config.Current.TaskMonitorAutoHide, _registry.GetSnapshot().Count);
-        if (show && !window.IsVisible)
-            window.Show();
+        if (show)
+        {
+            if (!window.IsVisible)
+                window.Show();
+            // Hide/Show and other topmost windows can push it down the topmost band: put it back on each update.
+            window.KeepOnTop();
+        }
         else if (!show && window.IsVisible)
             window.Hide();
     }

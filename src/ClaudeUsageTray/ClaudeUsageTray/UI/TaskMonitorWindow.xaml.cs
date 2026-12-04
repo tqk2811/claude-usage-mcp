@@ -359,6 +359,23 @@ public partial class TaskMonitorWindow : Window
         }
     }
 
+    /// <summary>Raises the window to the top of the topmost band without moving it or taking the focus.</summary>
+    public void KeepOnTop()
+    {
+        IntPtr handle = new WindowInteropHelper(this).Handle;
+        if (handle == IntPtr.Zero)
+            return;
+        _selfPlacing = true;
+        try
+        {
+            SetWindowPos(handle, HwndTopmost, 0, 0, 0, 0, SwpNoSize | SwpNoMove | SwpNoActivate | SwpNoOwnerZOrder);
+        }
+        finally
+        {
+            _selfPlacing = false;
+        }
+    }
+
     private void RememberUserPosition()
     {
         Rect current = CurrentDeviceRect();
@@ -547,6 +564,7 @@ public partial class TaskMonitorWindow : Window
     [DllImport("user32.dll", SetLastError = true)]
     private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
 
+    private static readonly IntPtr HwndTopmost = new(-1);
     private const uint SwpNoSize = 0x1;
     private const uint SwpNoMove = 0x2;
     private const uint SwpNoZOrder = 0x4;
