@@ -103,6 +103,8 @@ Starting with default settings.</value></data>
   <data name="TaskMonitorClickThroughNote" xml:space="preserve"><value>Mouse clicks go to the window underneath. While on, the overlay cannot be dragged.</value></data>
   <data name="TaskMonitorAutoHide" xml:space="preserve"><value>Auto-hide the task monitor when no session is open</value></data>
   <data name="TaskMonitorAutoHideNote" xml:space="preserve"><value>The overlay disappears while there is no open Claude Code session and shows again when one appears.</value></data>
+  <data name="TaskMonitorAutoHeight" xml:space="preserve"><value>Auto height (fit content)</value></data>
+  <data name="TaskMonitorAutoHeightNote" xml:space="preserve"><value>The overlay grows and shrinks with its list, up to the height of the screen; only its width can be resized.</value></data>
   <data name="TaskMonitorHeader" xml:space="preserve"><value>Task monitor</value></data>
   <data name="TaskMonitorDescription" xml:space="preserve"><value>Small always-on-top overlay (no title bar, drag it from anywhere) with the background shells, subagents and workflows of open Claude Code sessions. Turning it on adds http hooks to ~/.claude/settings.json; turning it off removes them.</value></data>
   <data name="TaskMonitorHooksFailed" xml:space="preserve"><value>Could not install the Claude Code hooks: {0}</value></data>

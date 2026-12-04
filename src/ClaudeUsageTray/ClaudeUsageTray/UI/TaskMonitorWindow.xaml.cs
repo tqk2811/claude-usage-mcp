@@ -16,7 +16,7 @@ namespace ClaudeUsageTray.UI;
 /// <summary>
 /// Overlay listing the background tasks of open Claude Code sessions: no title bar and no close button, always on
 /// top, not in the taskbar or Alt+Tab, never takes focus when shown, semi-transparent (<see cref="ApplyOverlay"/>),
-/// dragged from any point, resized by its border (fixed size, content scrolls), optionally click-through. It cannot be closed by the user (Alt+F4 is ignored); the owner
+/// dragged from any point, resized by its border (fixed size, content scrolls; or auto height, see <see cref="ApplyAutoHeight"/>), optionally click-through. It cannot be closed by the user (Alt+F4 is ignored); the owner
 /// ends it with <see cref="CloseForGood"/>. The running times tick once a second only while it is visible.
 /// </summary>
 public partial class TaskMonitorWindow : Window
@@ -45,6 +45,10 @@ public partial class TaskMonitorWindow : Window
     private string? _backgroundColor;
     private string? _textColor;
     private bool _clickThrough;
+    /// <summary>The height follows the content (<see cref="FitHeightToContent"/>); the user only resizes the width.</summary>
+    private bool _autoHeight;
+    /// <summary>A <see cref="FitHeightToContent"/> is already queued on the dispatcher.</summary>
+    private bool _autoHeightPending;
     private bool _closingForGood;
     /// <summary>Top-left corner of the user's own last placement, in device pixels (stable across DPI); automatic relocations never change it.</summary>
     private Point? _preferredPosition;
@@ -61,7 +65,7 @@ public partial class TaskMonitorWindow : Window
     private bool _keyboardMovePending;
 
     public TaskMonitorWindow(TaskMonitorViewModel viewModel, ThemeMode theme, double? left, double? top, double? width, double? height,
-        double backgroundOpacity, double textOpacity, bool clickThrough, string? backgroundColor, string? textColor)
+        double backgroundOpacity, double textOpacity, bool clickThrough, string? backgroundColor, string? textColor, bool autoHeight)
     {
         _viewModel = viewModel;
         InitializeComponent();
@@ -76,6 +80,10 @@ public partial class TaskMonitorWindow : Window
         _resizeDebounce = new DispatcherTimer(ResizeSaveDelay, DispatcherPriority.Background, OnResizeSettled, Dispatcher);
         _resizeDebounce.Stop();
         SizeChanged += OnSizeChanged;
+        SessionList.SizeChanged += OnContentSizeChanged;
+        EmptyText.SizeChanged += OnContentSizeChanged;
+        ErrorText.SizeChanged += OnContentSizeChanged;
+        _autoHeight = autoHeight;
         IsVisibleChanged += OnIsVisibleChanged;
         Loaded += OnLoaded;
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
@@ -118,6 +126,29 @@ public partial class TaskMonitorWindow : Window
         ApplyBrushes();
         _clickThrough = clickThrough;
         ApplyExtendedStyle();
+    }
+
+    /// <summary>
+    /// Turns auto height on or off. On: the height follows the content (see <see cref="FitHeightToContent"/>) and the
+    /// top/bottom edges no longer resize. Off: the user's own height (<see cref="UserHeight"/>, never changed by auto
+    /// sizing) and position come back.
+    /// </summary>
+    public void ApplyAutoHeight(bool autoHeight)
+    {
+        if (_autoHeight == autoHeight)
+            return;
+        _autoHeight = autoHeight;
+        if (autoHeight)
+        {
+            ScheduleFitHeight();
+            return;
+        }
+        SetOwnSize(Width, _userSize.Height);
+        IntPtr handle = new WindowInteropHelper(this).Handle;
+        Rect current = CurrentDeviceRect();
+        if (handle != IntPtr.Zero && !current.IsEmpty && !_displaced && _preferredPosition is Point p && p != current.TopLeft)
+            MoveTo(handle, p);
+        Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => FinishPlacement(restoreSize: false, userPlaced: false));
     }
 
     public void CloseForGood()
@@ -187,7 +218,8 @@ public partial class TaskMonitorWindow : Window
         int x = unchecked((short)(long)lParam), y = unchecked((short)((long)lParam >> 16));
         Point p = PointFromScreen(new Point(x, y));
         bool left = p.X < ResizeBorder, right = p.X >= ActualWidth - ResizeBorder;
-        bool top = p.Y < ResizeBorder, bottom = p.Y >= ActualHeight - ResizeBorder;
+        // Auto height: the content sets the height, so only the side edges resize.
+        bool top = !_autoHeight && p.Y < ResizeBorder, bottom = !_autoHeight && p.Y >= ActualHeight - ResizeBorder;
         int hit = (top, bottom, left, right) switch
         {
             (true, _, true, _) => 13,  // HTTOPLEFT
@@ -219,6 +251,9 @@ public partial class TaskMonitorWindow : Window
         _ticker.Stop();
         _resizeDebounce.Stop();
         SizeChanged -= OnSizeChanged;
+        SessionList.SizeChanged -= OnContentSizeChanged;
+        EmptyText.SizeChanged -= OnContentSizeChanged;
+        ErrorText.SizeChanged -= OnContentSizeChanged;
         IsVisibleChanged -= OnIsVisibleChanged;
         Loaded -= OnLoaded;
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
@@ -326,6 +361,56 @@ public partial class TaskMonitorWindow : Window
         }
         if (userPlaced)
             RememberUserPosition();
+        ScheduleFitHeight();
+    }
+
+    /// <summary>Queues one <see cref="FitHeightToContent"/> (several content changes in a row collapse into one) when auto height is on.</summary>
+    private void ScheduleFitHeight()
+    {
+        if (!_autoHeight || _autoHeightPending)
+            return;
+        _autoHeightPending = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            _autoHeightPending = false;
+            FitHeightToContent();
+        });
+    }
+
+    /// <summary>
+    /// Auto height: sets the window height to the measured content (session list or empty text, error line, card border
+    /// and margins), at least <see cref="ConfigData.MinTaskMonitorHeight"/> and at most the work area of the monitor the
+    /// window is on (the list scrolls beyond that). The ScrollViewer measures the list with unlimited height, so its
+    /// <see cref="UIElement.DesiredSize"/> is the full content height whatever the window height is; SizeToContent is not
+    /// used because it fights the explicit Width/Height the placement code sets. The top follows the user's own position
+    /// but is pushed up so the bottom stays inside the work area. <see cref="_userSize"/> is never changed here.
+    /// </summary>
+    private void FitHeightToContent()
+    {
+        IntPtr handle = new WindowInteropHelper(this).Handle;
+        if (!_autoHeight || handle == IntPtr.Zero || !IsLoaded)
+            return;
+        Thickness border = ((System.Windows.Controls.Border)Content).BorderThickness;
+        double content = Math.Max(SessionList.DesiredSize.Height, EmptyText.DesiredSize.Height) + ErrorText.DesiredSize.Height
+            + ContentRoot.Margin.Top + ContentRoot.Margin.Bottom + border.Top + border.Bottom;
+        IReadOnlyList<Rect> workAreas = MonitorWorkAreas();
+        Rect current = CurrentDeviceRect();
+        if (workAreas.Count == 0 || current.IsEmpty)
+            return;
+        Rect work = ScreenPlacement.Nearest(current, workAreas);
+        double scale = DeviceScale(handle);
+        double max = Math.Max(ConfigData.MinTaskMonitorHeight, work.Height / scale);
+        double height = Math.Ceiling(Math.Clamp(content, ConfigData.MinTaskMonitorHeight, max));
+        if (Math.Abs(height - Height) >= 0.5)
+            SetOwnSize(Width, height);
+        current = CurrentDeviceRect();
+        if (current.IsEmpty)
+            return;
+        // From the user's own top when the window sits where the user put it, so it moves back down once the list shrinks.
+        double top = !_displaced && _preferredPosition is Point p && p.X == current.X ? p.Y : current.Y;
+        top = Math.Max(work.Top, Math.Min(top, work.Bottom - current.Height));
+        if (Math.Abs(top - current.Y) >= 1)
+            MoveTo(handle, new Point(current.X, top));
     }
 
     /// <summary>Our own size change: <see cref="_reportedSize"/> follows, so the debounced resize does not report it (a real user resize differs and is still reported).</summary>
@@ -507,12 +592,24 @@ public partial class TaskMonitorWindow : Window
         if (size == _reportedSize)
             return;
         _reportedSize = size;
-        _userSize = size;
+        // Auto height: the height is ours, the user only resized the width; keep their own height for when it is turned off.
+        _userSize = _autoHeight ? new Size(size.Width, _userSize.Height) : size;
         KeepOnMonitor(userPlaced: true);
         Resized?.Invoke(this, EventArgs.Empty);
     }
 
-    private void OnLoaded(object sender, RoutedEventArgs e) => KeepOnMonitor(userPlaced: false);
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        KeepOnMonitor(userPlaced: false);
+        ScheduleFitHeight();
+    }
+
+    /// <summary>The list, the empty text or the error line changed size (items added/removed, text wrapping after a width change).</summary>
+    private void OnContentSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (e.HeightChanged)
+            ScheduleFitHeight();
+    }
 
     /// <summary>A monitor was added, removed or rearranged; low priority so WPF has processed the change (DPI, size) first.</summary>
     private void OnDisplaySettingsChanged(object? sender, EventArgs e)

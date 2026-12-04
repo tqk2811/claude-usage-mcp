@@ -191,6 +191,20 @@
 
                     <ui:CardControl Margin="0,0,0,4">
                         <ui:CardControl.Icon>
+                            <ui:SymbolIcon Symbol="ArrowAutofitHeight24" />
+                        </ui:CardControl.Icon>
+                        <ui:CardControl.Header>
+                            <StackPanel>
+                                <TextBlock Text="{loc:Tr TaskMonitorAutoHeight}" FontSize="14" />
+                                <TextBlock Text="{loc:Tr TaskMonitorAutoHeightNote}" FontSize="12" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                        </ui:CardControl.Header>
+                        <CheckBox x:Name="AutoHeightBox" Click="OnAutoHeightClick" />
+                    </ui:CardControl>
+
+                    <ui:CardControl Margin="0,0,0,4">
+                        <ui:CardControl.Icon>
                             <ui:SymbolIcon Symbol="EyeOff24" />
                         </ui:CardControl.Icon>
                         <ui:CardControl.Header>

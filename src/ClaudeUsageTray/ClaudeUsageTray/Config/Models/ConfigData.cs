@@ -94,4 +94,10 @@ public sealed record ConfigData
 
     /// <summary>While the task monitor is on, hide its window as long as no Claude Code session is open; it comes back with the first session.</summary>
     public bool TaskMonitorAutoHide { get; set; }
+
+    /// <summary>
+    /// The task monitor height follows its content (at least <see cref="MinTaskMonitorHeight"/>, at most the monitor's work area)
+    /// and cannot be resized vertically; <see cref="TaskMonitorHeight"/> is kept untouched and comes back when this is turned off.
+    /// </summary>
+    public bool TaskMonitorAutoHeight { get; set; }
 }

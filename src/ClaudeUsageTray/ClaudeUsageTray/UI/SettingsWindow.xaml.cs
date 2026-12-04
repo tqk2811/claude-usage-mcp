@@ -126,6 +126,7 @@ public partial class SettingsWindow : FluentWindow
         ShowBackgroundColor(data);
         ShowTextColor(data);
         ClickThroughBox.IsChecked = data.TaskMonitorClickThrough;
+        AutoHeightBox.IsChecked = data.TaskMonitorAutoHeight;
         AutoHideBox.IsChecked = data.TaskMonitorAutoHide;
         _loading = wasLoading;
     }
@@ -349,6 +350,9 @@ public partial class SettingsWindow : FluentWindow
 
     private void OnClickThroughClick(object sender, RoutedEventArgs e)
         => TrySave(c => c with { TaskMonitorClickThrough = ClickThroughBox.IsChecked == true });
+
+    private void OnAutoHeightClick(object sender, RoutedEventArgs e)
+        => TrySave(c => c with { TaskMonitorAutoHeight = AutoHeightBox.IsChecked == true });
 
     private void OnAutoHideClick(object sender, RoutedEventArgs e)
         => TrySave(c => c with { TaskMonitorAutoHide = AutoHideBox.IsChecked == true });

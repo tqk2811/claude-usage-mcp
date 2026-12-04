@@ -6,7 +6,8 @@
         WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize" Topmost="True"
         ShowInTaskbar="False" ShowActivated="False" FontFamily="Segoe UI" FontSize="12"
         PreviewMouseLeftButtonDown="OnMouseLeftButtonDown">
-    <!-- Edges and corners resize the window (WM_NCHITTEST hook in code-behind); the size is fixed, content scrolls and never changes it.
+    <!-- Edges and corners resize the window (WM_NCHITTEST hook in code-behind); the size is fixed, content scrolls and never changes it,
+         unless auto height is on: then the code-behind sets the height from the measured content and only the side edges resize.
          ResizeMode stays NoResize: the code-behind starts the system sizing loop (SC_SIZE) and shows the sizing cursors itself. -->
     <!-- Plain WPF on purpose: the WPF-UI dictionaries are only merged while the settings window is open. -->
     <Window.Resources>
@@ -90,7 +91,7 @@
         </Grid.RowDefinitions>
 
         <Grid Grid.Row="0" Margin="10,0,10,0">
-            <TextBlock Text="{loc:Tr TaskMonitorEmpty}" Foreground="{DynamicResource TmSecondary}" TextWrapping="Wrap">
+            <TextBlock x:Name="EmptyText" Text="{loc:Tr TaskMonitorEmpty}" Foreground="{DynamicResource TmSecondary}" TextWrapping="Wrap">
                 <TextBlock.Style>
                     <Style TargetType="TextBlock">
                         <Setter Property="Visibility" Value="Collapsed" />
@@ -103,7 +104,7 @@
                 </TextBlock.Style>
             </TextBlock>
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <ItemsControl ItemsSource="{Binding Sessions}">
+                <ItemsControl x:Name="SessionList" ItemsSource="{Binding Sessions}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <StackPanel Margin="0,4,0,4">
@@ -226,7 +227,7 @@
             </ScrollViewer>
         </Grid>
 
-        <TextBlock Grid.Row="1" Margin="10,6,10,0" Text="{Binding ErrorText}" TextWrapping="Wrap" Foreground="#C42B1C">
+        <TextBlock x:Name="ErrorText" Grid.Row="1" Margin="10,6,10,0" Text="{Binding ErrorText}" TextWrapping="Wrap" Foreground="#C42B1C">
             <TextBlock.Style>
                 <Style TargetType="TextBlock">
                     <Setter Property="Visibility" Value="Collapsed" />
