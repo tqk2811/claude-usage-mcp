@@ -20,6 +20,10 @@ Quick check without MCP: `node src/node/index.js --once`
 
 `get_usage` — args: `raw` (include raw API response), `force` (bypass 30s cache).
 
+Reported windows: every top-level object of the response with a numeric `utilization` (`five_hour`, `seven_day`, ...),
+plus one `weekly_<model>` window per model-scoped weekly limit in the response's `limits[]` (kind `weekly_scoped`),
+e.g. `weekly_fable` labelled `Weekly (Fable)`; utilization is `percent_precise` (or `percent`).
+
 ## Cache & concurrency
 
 All server processes (one per Claude Code session) share a 30s cache file and a lock file in
@@ -40,8 +44,9 @@ Weekly (all models): 77% used, resets 11/18/2026, 8:00:00 PM (in 15h 44m)
 
 ## Tray app (Windows)
 
-`src/ClaudeUsageTray` is a small WPF tray app (.NET 8) that shows two live numbers in the notification area:
-the **5-hour session** percent and the **weekly (all models)** percent. While running, the tray also serves the MCP server over HTTP.
+`src/ClaudeUsageTray` is a small WPF tray app (.NET 8) that shows live numbers in the notification area:
+the **5-hour session** percent, the **weekly (all models)** percent and, opt-in (hidden by default), the
+**Fable weekly** percent. While running, the tray also serves the MCP server over HTTP.
 
 Download: each tag `vX.Y.Z` builds `ClaudeUsageTray-vX.Y.Z.zip` on the
 [Releases](https://github.com/tqk2811/claude-usage-mcp/releases) page. Or build it yourself:
@@ -60,8 +65,11 @@ dotnet build src/ClaudeUsageTray/ClaudeUsageTray.slnx -c Release
   and an alpha slider, previewed live — font family and bold, icon order, refresh interval
   (default 60 s, minimum 30 s), start with Windows (`HKCU\...\Run` with `--tray`), language (English/Vietnamese),
   theme (System/Light/Dark).
-- Icon order swaps which number each tray slot shows (Windows 11 keeps each icon's position, so icons are never
-  re-added); slot 1 is the icon Windows placed first.
+- Icon order: drag the chips in Settings by their grip (or Alt+Left/Alt+Right on a focused chip); left to right in
+  the strip = left to right in the tray, hidden icons stay in the strip dimmed. Saved as `"IconOrder": ["Session",
+  "Weekly", "Fable"]` (the old `"SessionFirst"`/`"WeeklyFirst"` value is migrated). The order moves which number each
+  tray slot shows (Windows 11 keeps each icon's position, so icons are never re-added); slot 1 is the icon Windows
+  placed first.
 - Launching the exe again while it runs opens the settings window of the running instance (useful when both icons
   are hidden).
 - The idle tray runs on WPF core (`Application`, the `HwndSource` message window, `Dispatcher`), with no
