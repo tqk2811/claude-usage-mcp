@@ -249,4 +249,22 @@ public sealed class AppConfigTests : IDisposable
         reloaded.Load();
         Assert.Equal(["Fable", "Session", "Weekly"], reloaded.Current.IconOrder);
     }
+
+    [Fact]
+    public void Update_UnchangedSettings_DoesNotSaveOrRaiseChanged()
+    {
+        AppConfig config = NewConfig();
+        config.Update(c => c with { RefreshSeconds = 120 });
+        DateTime written = File.GetLastWriteTimeUtc(config.FilePath);
+        File.SetLastWriteTimeUtc(config.FilePath, written.AddHours(-1));
+        DateTime marker = File.GetLastWriteTimeUtc(config.FilePath);
+        int raised = 0;
+        config.Changed += (_, _) => raised++;
+
+        config.Update(c => c);
+        config.Update(c => c with { IconOrder = c.IconOrder.ToArray() });
+
+        Assert.Equal(0, raised);
+        Assert.Equal(marker, File.GetLastWriteTimeUtc(config.FilePath));
+    }
 }

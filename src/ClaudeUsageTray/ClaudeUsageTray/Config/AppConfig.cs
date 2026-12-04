@@ -71,6 +71,9 @@ public sealed class AppConfig
         lock (_saveLock)
         {
             ConfigData next = Normalize(change(_current));
+            // Records compare arrays by reference; an unchanged order must not count as a change.
+            if (next.IconOrder.SequenceEqual(_current.IconOrder))
+                next = next with { IconOrder = _current.IconOrder };
             if (next == _current)
                 return;
             _current = next;
