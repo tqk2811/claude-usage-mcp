@@ -30,6 +30,13 @@ public sealed class IconOrderStrip : Border
     {
         _dropBar.SetResourceReference(Border.BackgroundProperty, "AccentFillColorDefaultBrush");
         Child = _panel;
+        Loaded += (_, _) =>
+        {
+            LocalizationManager.Instance.CultureChanged -= OnCultureChanged; // never twice
+            LocalizationManager.Instance.CultureChanged += OnCultureChanged;
+            RefreshTexts();
+        };
+        Unloaded += (_, _) => LocalizationManager.Instance.CultureChanged -= OnCultureChanged;
     }
 
     /// <summary>Raised with the new left-to-right order after a drag or a keyboard move.</summary>
@@ -59,12 +66,7 @@ public sealed class IconOrderStrip : Border
 
     private Border CreateChip(UsageIconKind kind, bool shown, int index, int count)
     {
-        string labelKey = kind switch
-        {
-            UsageIconKind.Session => "LabelSession",
-            UsageIconKind.Fable => "LabelFable",
-            _ => "LabelWeekly",
-        };
+        string labelKey = LabelKey(kind);
         Border grip = new()
         {
             Child = new SymbolIcon { Symbol = SymbolRegular.ReOrderDotsVertical24, FontSize = 16 },
@@ -73,7 +75,6 @@ public sealed class IconOrderStrip : Border
             Background = Brushes.Transparent, // hit-testable between the dots
             VerticalAlignment = VerticalAlignment.Center,
         };
-        grip.MouseLeftButtonDown += (_, e) => OnGripDown(kind, grip, e);
         grip.MouseMove += (_, e) => OnGripMove(e);
         grip.MouseLeftButtonUp += (_, e) => OnGripUp(grip, e);
         grip.LostMouseCapture += (_, _) => CancelDrag();
@@ -94,15 +95,37 @@ public sealed class IconOrderStrip : Border
             Opacity = RestOpacity(shown),
             Tag = shown,
             Focusable = true,
-            ToolTip = LocalizationManager.Instance.Format("IconOrderChipTip", index + 1, count),
         };
         chip.SetResourceReference(Border.BackgroundProperty, "ControlFillColorDefaultBrush");
         chip.SetResourceReference(Border.BorderBrushProperty, "ControlStrokeColorDefaultBrush");
-        AutomationProperties.SetName(chip, $"{LocalizationManager.Instance[labelKey]}, {index + 1}/{count}");
-        AutomationProperties.SetHelpText(chip, LocalizationManager.Instance["IconOrderKeyboardHint"]);
         chip.KeyDown += (_, e) => OnChipKeyDown(kind, e);
+        grip.MouseLeftButtonDown += (_, e) => OnGripDown(kind, chip, grip, e);
         chip.MouseLeftButtonDown += (_, _) => chip.Focus();
+        SetChipTexts(chip, kind, index, count);
         return chip;
+    }
+
+    private static string LabelKey(UsageIconKind kind) => kind switch
+    {
+        UsageIconKind.Session => "LabelSession",
+        UsageIconKind.Fable => "LabelFable",
+        _ => "LabelWeekly",
+    };
+
+    private static void SetChipTexts(Border chip, UsageIconKind kind, int index, int count)
+    {
+        LocalizationManager loc = LocalizationManager.Instance;
+        chip.ToolTip = loc.Format("IconOrderChipTip", index + 1, count);
+        AutomationProperties.SetName(chip, $"{loc[LabelKey(kind)]}, {index + 1}/{count}");
+        AutomationProperties.SetHelpText(chip, loc["IconOrderKeyboardHint"]);
+    }
+
+    private void OnCultureChanged(object? sender, EventArgs e) => RefreshTexts();
+
+    private void RefreshTexts()
+    {
+        for (int i = 0; i < _chips.Count; i++)
+            SetChipTexts(_chips[i].Chip, _chips[i].Kind, i, _chips.Count);
     }
 
     private void OnChipKeyDown(UsageIconKind kind, KeyEventArgs e)
@@ -122,11 +145,12 @@ public sealed class IconOrderStrip : Border
         OrderChanged?.Invoke(this, order);
     }
 
-    private void OnGripDown(UsageIconKind kind, UIElement grip, MouseButtonEventArgs e)
+    private void OnGripDown(UsageIconKind kind, UIElement chip, UIElement grip, MouseButtonEventArgs e)
     {
         _dragKind = kind;
         _dragStart = e.GetPosition(_panel);
         _dragging = false;
+        chip.Focus(); // the grip handles the click, so the chip would never get focus
         grip.CaptureMouse();
         e.Handled = true;
     }
@@ -139,8 +163,15 @@ public sealed class IconOrderStrip : Border
         if (!_dragging && Math.Abs(p.X - _dragStart.X) < SystemParameters.MinimumHorizontalDragDistance)
             return;
         _dragging = true;
-        // Insertion index = number of chips whose middle is left of the pointer.
-        _dropIndex = _chips.Count(x => x.Chip.TranslatePoint(new Point(x.Chip.ActualWidth / 2, 0), _panel).X < p.X);
+        // Insertion index = number of chips whose middle is left of the pointer. The drop bar sits inside the panel and
+        // pushes the chips after it to the right; measure as if it were not there, or the bar jumps back and forth.
+        int barAt = _panel.Children.IndexOf(_dropBar);
+        double barWidth = barAt < 0 ? 0 : _dropBar.ActualWidth + _dropBar.Margin.Left + _dropBar.Margin.Right;
+        _dropIndex = _chips.Count(x =>
+        {
+            double shift = barAt >= 0 && _panel.Children.IndexOf(x.Chip) > barAt ? barWidth : 0;
+            return x.Chip.TranslatePoint(new Point(x.Chip.ActualWidth / 2, 0), _panel).X - shift < p.X;
+        });
         _chips.First(x => x.Kind == _dragKind).Chip.Opacity = 0.4;
         _panel.Children.Remove(_dropBar);
         _panel.Children.Insert(_dropIndex, _dropBar);
