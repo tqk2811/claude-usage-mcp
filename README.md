@@ -43,7 +43,8 @@ Weekly (all models): 77% used, resets 11/18/2026, 8:00:00 PM (in 15h 44m)
 `src/ClaudeUsageTray` is a small WPF tray app (.NET 8) that shows two live numbers in the notification area:
 the **5-hour session** percent and the **weekly (all models)** percent. While running, the tray also serves the MCP server over HTTP.
 
-Build:
+Download: each tag `vX.Y.Z` builds `ClaudeUsageTray-vX.Y.Z.zip` on the
+[Releases](https://github.com/tqk2811/claude-usage-mcp/releases) page. Or build it yourself:
 
 ```bash
 dotnet build src/ClaudeUsageTray/ClaudeUsageTray.slnx -c Release
@@ -55,7 +56,8 @@ dotnet build src/ClaudeUsageTray/ClaudeUsageTray.slnx -c Release
   Hover for the full text (percent, reset time, time left). Double-click opens settings; right-click: Refresh now,
   Settings, Task monitor, Exit.
 - Settings (applied live, saved to `%APPDATA%\ClaudeUsageTray\config.json`): show/hide each icon, thresholds and
-  colors per icon, background color (default transparent), font family and bold, icon order, refresh interval
+  colors per icon, background color (default transparent) — each color box opens a popup with presets, an HSV picker
+  and an alpha slider, previewed live — font family and bold, icon order, refresh interval
   (default 60 s, minimum 30 s), start with Windows (`HKCU\...\Run` with `--tray`), language (English/Vietnamese),
   theme (System/Light/Dark).
 - Icon order swaps which number each tray slot shows (Windows 11 keeps each icon's position, so icons are never
@@ -80,15 +82,25 @@ section: copy the command, Register/Unregister) or by hand:
 
 Task monitor (off by default; tray menu **Task monitor** or the switch in Settings): a small always-on-top overlay
 (no title bar, close button, taskbar entry or Alt+Tab entry; drag it from anywhere, resize it by its border or corners, position and size remembered; follows the
-theme; semi-transparent with an opacity slider in Settings, optionally click-through so mouse clicks reach the window
-under it; it only goes away when you turn the monitor off) listing what runs in the background
-of the open Claude Code sessions: shell commands started with `run_in_background`, background subagents (description,
-model), workflows and monitors, each with its running time. Finished tasks disappear right away; a closed session
-disappears with its tasks.
+theme or a custom background and text color picked in Settings; separate background (0-100%) and text (30-100%)
+opacity; optionally click-through so mouse clicks reach the window under it; stays above other topmost windows and
+moves back onto a connected monitor when a screen is unplugged; it only goes away when you turn the monitor off)
+listing, for each open Claude Code session:
+
+- the state of the main conversation with its elapsed time: running, waiting for your answer (a question or a
+  permission prompt) or idle;
+- what runs in the background: shell commands started with `run_in_background`, background subagents (description,
+  model), workflows and monitors, each with its running time. Finished tasks disappear right away;
+- cron jobs scheduled with `CronCreate` (schedule, next run, one-line prompt) in a separate group. They never count
+  as running work; a one-shot job disappears once it has fired, a recurring one stays until deleted, missing from
+  `CronList`, or 30 days old.
+
+A closed session disappears with its tasks and cron jobs.
 
 - **Turning it on edits your Claude Code user settings** (`~/.claude/settings.json`, or
-  `%CLAUDE_CONFIG_DIR%\settings.json`): it adds `http` hooks for `SessionEnd`, `SubagentStart`, `SubagentStop`, `Stop`
-  and `PostToolUse` (matcher `Bash|PowerShell|Agent|Workflow|Monitor|TaskStop`) that POST to
+  `%CLAUDE_CONFIG_DIR%\settings.json`): it adds `http` hooks for `SessionEnd`, `UserPromptSubmit`, `SubagentStart`, `SubagentStop`,
+  `Stop`, `PermissionRequest`, `PreToolUse` (matcher `AskUserQuestion`) and `PostToolUse` (matcher
+  `Bash|PowerShell|Agent|Workflow|Monitor|TaskStop|AskUserQuestion|CronCreate|CronDelete|CronList`) that POST to
   `http://127.0.0.1:<port>/hooks?source=claude-usage-tray` on the tray's MCP port. Everything else in the file is kept; the file is written
   through a temp file and left untouched when it is not valid JSON. Turning it off removes exactly those entries;
   changing the MCP port re-points them. Exiting the tray leaves them in place: a hook whose URL does not answer is a
@@ -96,7 +108,8 @@ disappears with its tasks.
 - Hook data stays on the machine (loopback only). Claude Code reports no hook when a background shell ends, so the
   tray also reads the new lines of each session's transcript for `<task-notification>` entries; the task list sent
   with every `Stop` corrects anything missed. A session closed without `SessionEnd` (terminal killed) is dropped
-  after 30 minutes without transcript activity once it has no task left.
+  after 30 minutes without activity once it has no task, cron job or running turn left; one still holding tasks
+  after 4 hours of silence, or cron jobs after 1 hour.
 - Only sessions active after the monitor was turned on are seen; this relies on undocumented Claude Code details
   (transcript format, `tool_response` fields) that may change between versions.
 
