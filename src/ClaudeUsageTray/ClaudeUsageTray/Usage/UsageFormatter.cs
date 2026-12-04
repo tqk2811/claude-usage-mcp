@@ -20,7 +20,16 @@ public static class UsageFormatter
         ["seven_day_oauth_apps"] = "Weekly (OAuth apps)",
     };
 
-    /// <summary>Windows with a numeric <c>utilization</c>, in response order.</summary>
+    /// <summary>Key prefix of the per-model weekly windows taken from <c>limits[]</c>, e.g. <c>weekly_fable</c>.</summary>
+    public const string ScopedWeeklyKeyPrefix = "weekly_";
+
+    /// <summary>Window key of the Fable weekly limit.</summary>
+    public const string FableWeeklyKey = ScopedWeeklyKeyPrefix + "fable";
+
+    /// <summary>
+    /// Windows with a numeric <c>utilization</c>, in response order, followed by one window per
+    /// <c>limits[]</c> entry of kind <c>weekly_scoped</c> that is scoped to a model.
+    /// </summary>
     public static List<UsageWindow> Summarize(JsonObject data)
     {
         List<UsageWindow> windows = [];
@@ -29,24 +38,61 @@ public static class UsageFormatter
             if (value is not JsonObject obj || obj["utilization"] is not JsonValue utilization
                 || utilization.GetValueKind() != JsonValueKind.Number)
                 continue;
-            string? resetsRaw = obj["resets_at"] is JsonValue r && r.GetValueKind() == JsonValueKind.String
-                ? r.GetValue<string>()
-                : null;
-            DateTimeOffset? resetsAt = resetsRaw is not null
-                && DateTimeOffset.TryParse(resetsRaw, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed)
-                ? parsed
-                : null;
+            string? resetsRaw = GetString(obj["resets_at"]);
             windows.Add(new UsageWindow
             {
                 Key = key,
                 Label = _labels.GetValueOrDefault(key, key),
                 UtilizationPercent = utilization.GetValue<double>(),
                 ResetsAtRaw = string.IsNullOrEmpty(resetsRaw) ? null : resetsRaw,
-                ResetsAt = string.IsNullOrEmpty(resetsRaw) ? null : resetsAt,
+                ResetsAt = ParseReset(resetsRaw),
             });
+        }
+        if (data["limits"] is JsonArray limits)
+        {
+            foreach (JsonNode? node in limits)
+            {
+                if (node is not JsonObject limit || GetString(limit["kind"]) != "weekly_scoped")
+                    continue;
+                string? model = GetString(limit["scope"]?["model"]?["display_name"]);
+                if (string.IsNullOrWhiteSpace(model))
+                    continue;
+                double? percent = GetNumber(limit["percent_precise"]) ?? GetNumber(limit["percent"]);
+                if (percent is null)
+                    continue;
+                string key = ScopedWeeklyKey(model);
+                if (windows.Any(w => w.Key == key))
+                    continue;
+                string? resetsRaw = GetString(limit["resets_at"]);
+                windows.Add(new UsageWindow
+                {
+                    Key = key,
+                    Label = $"Weekly ({model})",
+                    UtilizationPercent = percent.Value,
+                    ResetsAtRaw = string.IsNullOrEmpty(resetsRaw) ? null : resetsRaw,
+                    ResetsAt = ParseReset(resetsRaw),
+                });
+            }
         }
         return windows;
     }
+
+    /// <summary><c>weekly_</c> + the model name lowercased, every non-alphanumeric character turned into <c>_</c>.</summary>
+    public static string ScopedWeeklyKey(string modelDisplayName)
+        => ScopedWeeklyKeyPrefix + new string(modelDisplayName.Trim().ToLowerInvariant()
+            .Select(c => char.IsAsciiLetterOrDigit(c) ? c : '_').ToArray());
+
+    private static string? GetString(JsonNode? node)
+        => node is JsonValue v && v.GetValueKind() == JsonValueKind.String ? v.GetValue<string>() : null;
+
+    private static double? GetNumber(JsonNode? node)
+        => node is JsonValue v && v.GetValueKind() == JsonValueKind.Number ? v.GetValue<double>() : null;
+
+    private static DateTimeOffset? ParseReset(string? raw)
+        => !string.IsNullOrEmpty(raw)
+            && DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed)
+            ? parsed
+            : null;
 
     /// <summary>The MCP <c>structuredContent</c> summary object.</summary>
     public static JsonObject ToSummaryJson(IEnumerable<UsageWindow> windows)
