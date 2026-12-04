@@ -71,7 +71,8 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $prev = git describe --tags --abbrev=0 --match "v[0-9]*.[0-9]*.[0-9]*" "$env:TAG^" 2>$null
           # First tag: no range = whole history; the checkout is at the tag, so nothing after it.
-          $rangeArgs = if ($LASTEXITCODE -eq 0 -and $prev) { @("$prev..$env:TAG") } else { @() }
+          # @(...) keeps a one-element array: an if-statement unrolls it to a string, and splatting a string passes each character.
+          $rangeArgs = @(if ($LASTEXITCODE -eq 0 -and $prev) { "$prev..$env:TAG" })
           git-cliff --config cliff-release.toml @rangeArgs -o notes.md
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-Content notes.md
