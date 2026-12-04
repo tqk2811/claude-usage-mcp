@@ -28,7 +28,7 @@ public sealed class UsageTrayController : IDisposable
     private readonly Dispatcher _dispatcher;
     private readonly FileLogger _log;
     /// <summary>
-    /// Keyed by slot = <c>uID</c> (1 = first position). Windows 11 remembers each icon's place per uID and ignores the
+    /// Keyed by slot = <c>uID</c> (1 = rightmost position: Windows places a higher uID to the left of a lower one). Windows 11 remembers each icon's place per uID and ignores the
     /// add order, so the order setting moves the content between fixed slots instead of moving icons.
     /// </summary>
     private readonly Dictionary<uint, (IntPtr Icon, string Key)> _icons = [];
@@ -175,7 +175,7 @@ public sealed class UsageTrayController : IDisposable
             .ToArray();
         for (int i = 0; i < visible.Length; i++)
         {
-            uint slot = (uint)(i + 1);
+            uint slot = (uint)(visible.Length - i); // higher uID = further left
             UsageIconKind kind = visible[i];
             IconSettings settings = SettingsOf(config, kind);
             (string text, uint color, string tip) = Describe(kind, settings, windows);
