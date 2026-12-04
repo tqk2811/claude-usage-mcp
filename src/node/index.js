@@ -154,6 +154,23 @@ function summarize(data) {
       resets_in: reset ? fmtRemaining(reset - Date.now()) : null,
     };
   }
+  // Per-model weekly limits (e.g. Fable) only come in limits[]: key weekly_<model>, label "Weekly (<model>)".
+  for (const l of Array.isArray(data.limits) ? data.limits : []) {
+    const model = l && l.kind === 'weekly_scoped' ? l.scope?.model?.display_name : null;
+    if (typeof model !== 'string' || !model.trim()) continue;
+    const pct = typeof l.percent_precise === 'number' ? l.percent_precise : l.percent;
+    if (typeof pct !== 'number') continue;
+    const key = 'weekly_' + model.trim().toLowerCase().replace(/[^a-z0-9]/g, '_');
+    if (out[key]) continue;
+    const reset = l.resets_at ? new Date(l.resets_at) : null;
+    out[key] = {
+      label: `Weekly (${model})`,
+      utilization_percent: pct,
+      resets_at: l.resets_at || null,
+      resets_at_local: reset ? reset.toLocaleString() : null,
+      resets_in: reset ? fmtRemaining(reset - Date.now()) : null,
+    };
+  }
   return out;
 }
 
