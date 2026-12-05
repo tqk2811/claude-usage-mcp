@@ -108,7 +108,9 @@
                 </TextBlock.Style>
             </TextBlock>
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <ItemsControl x:Name="SessionList" ItemsSource="{Binding Sessions}">
+                <!-- Top, not Stretch: the ScrollViewer gives the list at least the viewport height, so a stretched list never
+                     reports a smaller ActualHeight and auto height would not shrink until the window is resized. -->
+                <ItemsControl x:Name="SessionList" ItemsSource="{Binding Sessions}" VerticalAlignment="Top">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <StackPanel Margin="0,4,0,4">
