@@ -16,6 +16,7 @@ public sealed class TaskItem : ObservableObject
         KindText = LocalizationManager.Instance[TaskKindText.ResourceKey(task.Kind)];
         Description = task.Description;
         Model = task.Model;
+        ContextText = TokenCountFormatter.FormatText(task.ContextTokens);
         _startedAt = task.StartedAt;
         Tick(now);
     }
@@ -29,6 +30,11 @@ public sealed class TaskItem : ObservableObject
     public string? Model { get; }
 
     public bool HasModel => !string.IsNullOrEmpty(Model);
+
+    /// <summary>Context window size of a subagent, e.g. <c>84.2k tokens</c>; empty while unknown.</summary>
+    public string ContextText { get; }
+
+    public bool HasContext => ContextText.Length > 0;
 
     public string Elapsed
     {

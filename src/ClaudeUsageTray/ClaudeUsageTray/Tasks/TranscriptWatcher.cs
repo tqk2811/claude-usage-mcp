@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using ClaudeUsageTray.Diagnostics;
 using ClaudeUsageTray.Helpers;
+using ClaudeUsageTray.Tasks.Enums;
 using ClaudeUsageTray.Tasks.Models;
 
 namespace ClaudeUsageTray.Tasks;
@@ -18,6 +19,8 @@ namespace ClaudeUsageTray.Tasks;
 /// <c>timestamp</c> is after the session went waiting marks the main turn running again (<see cref="TaskRegistry.MarkMainActive"/>):
 /// turns not started by <c>UserPromptSubmit</c>, such as a resume on a task notification. A user line
 /// <c>[Request interrupted by user…</c> (Esc sends no <c>Stop</c>) newer than the running mark ends the turn (<see cref="TaskRegistry.MarkMainWaiting"/>).
+/// The usage of the last main assistant line gives the session context size; each running subagent's own transcript
+/// (<c>&lt;session&gt;/subagents/agent-&lt;id&gt;.jsonl</c> beside the session transcript) gives that agent's.
 /// </summary>
 public sealed partial class TranscriptWatcher : IDisposable
 {
@@ -85,7 +88,17 @@ public sealed partial class TranscriptWatcher : IDisposable
         try
         {
             IReadOnlyList<ClaudeSession> sessions = _registry.GetSnapshot();
-            foreach (string gone in _files.Keys.Except(sessions.Select(x => x.SessionId)).ToList())
+            HashSet<string> keys = new(StringComparer.Ordinal);
+            foreach (ClaudeSession session in sessions)
+            {
+                keys.Add(session.SessionId);
+                foreach (RunningTask task in session.Tasks)
+                {
+                    if (task.Kind == TaskKind.Subagent)
+                        keys.Add(AgentKey(session.SessionId, task.Id));
+                }
+            }
+            foreach (string gone in _files.Keys.Except(keys).ToList())
                 _files.Remove(gone);
             foreach (ClaudeSession session in sessions)
             {
@@ -100,6 +113,18 @@ public sealed partial class TranscriptWatcher : IDisposable
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
                     // Being rotated, locked or deleted: try again next time.
+                }
+                foreach (RunningTask task in session.Tasks)
+                {
+                    if (task.Kind != TaskKind.Subagent || AgentTranscriptPath(session.TranscriptPath, task.Id) is not { } agentPath)
+                        continue;
+                    try
+                    {
+                        PollAgentFile(session.SessionId, task.Id, agentPath);
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                    }
                 }
             }
             _registry.RemoveIdleSessions(_time.GetUtcNow() - _idleTimeout);
@@ -140,18 +165,47 @@ public sealed partial class TranscriptWatcher : IDisposable
         return result;
     }
 
+    /// <summary>Transcript of a subagent: <c>&lt;dir&gt;/&lt;session&gt;/subagents/agent-&lt;id&gt;.jsonl</c> beside <c>&lt;dir&gt;/&lt;session&gt;.jsonl</c>.</summary>
+    public static string? AgentTranscriptPath(string sessionTranscriptPath, string agentId)
+    {
+        string? dir = Path.GetDirectoryName(sessionTranscriptPath);
+        string name = Path.GetFileNameWithoutExtension(sessionTranscriptPath);
+        if (string.IsNullOrEmpty(dir) || name.Length == 0 || agentId.Length == 0
+            || agentId.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || agentId.Contains("..", StringComparison.Ordinal))
+            return null;
+        return Path.Combine(dir, name, "subagents", $"agent-{agentId}.jsonl");
+    }
+
+    private static string AgentKey(string sessionId, string agentId) => sessionId + "/" + agentId;
+
     private void PollFile(string sessionId, string path)
     {
         FileInfo info = new(path);
         if (!info.Exists)
             return;
         _registry.Touch(sessionId, new DateTimeOffset(info.LastWriteTimeUtc, TimeSpan.Zero));
+        ReadAppended(sessionId, path, info, line => ProcessMainLine(sessionId, line));
+    }
 
-        if (!_files.TryGetValue(sessionId, out FileState? state) || state.Path != path)
+    private void PollAgentFile(string sessionId, string agentId, string path)
+    {
+        FileInfo info = new(path);
+        if (!info.Exists)
+            return;
+        ReadAppended(AgentKey(sessionId, agentId), path, info, line =>
+        {
+            if (ParseContextTokens(line, sidechain: true) is long tokens)
+                _registry.SetTaskContextTokens(sessionId, agentId, tokens);
+        });
+    }
+
+    private void ReadAppended(string key, string path, FileInfo info, Action<string> onLine)
+    {
+        if (!_files.TryGetValue(key, out FileState? state) || state.Path != path)
         {
             long start = Math.Max(0, info.Length - InitialTailBytes);
             state = new FileState(path) { Offset = start, SkipToNewline = start > 0 };
-            _files[sessionId] = state;
+            _files[key] = state;
         }
         if (info.Length < state.Offset)
         {
@@ -168,7 +222,35 @@ public sealed partial class TranscriptWatcher : IDisposable
         byte[] buffer = new byte[(int)Math.Min(MaxReadBytes, stream.Length - state.Offset)];
         int read = stream.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
         state.Offset += read;
-        ProcessBytes(sessionId, state, buffer.AsSpan(0, read));
+        ProcessBytes(state, buffer.AsSpan(0, read), onLine);
+    }
+
+    /// <summary>
+    /// Context window size from an <c>assistant</c> line whose <c>isSidechain</c> equals <paramref name="sidechain"/>:
+    /// <c>input_tokens + cache_creation_input_tokens + cache_read_input_tokens + output_tokens</c> of <c>message.usage</c>
+    /// (missing fields count 0); <c>null</c> for any other line or one without usage.
+    /// </summary>
+    public static long? ParseContextTokens(string line, bool sidechain)
+    {
+        if (!line.Contains("\"usage\"", StringComparison.Ordinal) || !line.Contains("\"assistant\"", StringComparison.Ordinal))
+            return null;
+        JsonObject? root;
+        try
+        {
+            root = JsonNode.Parse(line) as JsonObject;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+        if (root is null || root.GetString("type") != "assistant" || root.GetBool("isSidechain") != sidechain
+            || (root["message"] as JsonObject)?["usage"] is not JsonObject usage)
+            return null;
+        return Count(usage, "input_tokens") + Count(usage, "cache_creation_input_tokens")
+            + Count(usage, "cache_read_input_tokens") + Count(usage, "output_tokens");
+
+        static long Count(JsonObject usage, string name)
+            => usage[name] is JsonValue value && value.TryGetValue(out long count) && count > 0 ? count : 0;
     }
 
     /// <summary>What a main-conversation transcript line says about the main turn.</summary>
@@ -237,7 +319,7 @@ public sealed partial class TranscriptWatcher : IDisposable
         return false;
     }
 
-    private void ProcessBytes(string sessionId, FileState state, ReadOnlySpan<byte> data)
+    private void ProcessBytes(FileState state, ReadOnlySpan<byte> data, Action<string> onLine)
     {
         while (data.Length > 0)
         {
@@ -273,19 +355,26 @@ public sealed partial class TranscriptWatcher : IDisposable
             {
                 line = Encoding.UTF8.GetString(part);
             }
-            foreach (TaskNotification notification in ParseLine(line))
-            {
-                _log?.Info($"Task {notification.TaskId} ended ({notification.Status})");
-                _registry.CompleteTask(sessionId, notification.TaskId);
-            }
-            if (ParseMainLine(line) is MainLine main)
-            {
-                if (main.Kind == MainLineKind.Interrupt)
-                    _registry.MarkMainWaiting(sessionId, main.At);
-                else
-                    _registry.MarkMainActive(sessionId, main.At);
-            }
+            onLine(line);
         }
+    }
+
+    private void ProcessMainLine(string sessionId, string line)
+    {
+        foreach (TaskNotification notification in ParseLine(line))
+        {
+            _log?.Info($"Task {notification.TaskId} ended ({notification.Status})");
+            _registry.CompleteTask(sessionId, notification.TaskId);
+        }
+        if (ParseMainLine(line) is MainLine main)
+        {
+            if (main.Kind == MainLineKind.Interrupt)
+                _registry.MarkMainWaiting(sessionId, main.At);
+            else
+                _registry.MarkMainActive(sessionId, main.At);
+        }
+        if (ParseContextTokens(line, sidechain: false) is long tokens)
+            _registry.SetContextTokens(sessionId, tokens);
     }
 
     private void PollSafe()

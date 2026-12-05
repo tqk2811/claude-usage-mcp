@@ -86,6 +86,7 @@ Dùng cài đặt mặc định.</value></data>
   <data name="TaskMonitorMainWaiting" xml:space="preserve"><value>Đã dừng</value></data>
   <data name="TaskMonitorMainAwaitingUser" xml:space="preserve"><value>Chờ bạn trả lời</value></data>
   <data name="TaskMonitorMainPaused" xml:space="preserve"><value>Đang tạm dừng</value></data>
+  <data name="TaskMonitorContextTokens" xml:space="preserve"><value>{0} token</value></data>
   <data name="TaskMonitorUnknownFolder" xml:space="preserve"><value>(không rõ thư mục)</value></data>
   <data name="TaskKindShell" xml:space="preserve"><value>Shell</value></data>
   <data name="TaskKindSubagent" xml:space="preserve"><value>Agent</value></data>
@@ -94,6 +95,7 @@ Dùng cài đặt mặc định.</value></data>
   <data name="TaskMonitorCrons" xml:space="preserve"><value>Lịch cron</value></data>
   <data name="TaskMonitorCronsTip" xml:space="preserve"><value>Các prompt hẹn giờ (CronCreate) của phiên này</value></data>
   <data name="TaskMonitorBackgroundOpacity" xml:space="preserve"><value>Độ mờ nền của bảng theo dõi task</value></data>
+  <data name="TaskMonitorFontSize" xml:space="preserve"><value>Cỡ chữ của bảng theo dõi task</value></data>
   <data name="TaskMonitorTextOpacity" xml:space="preserve"><value>Độ mờ chữ của bảng theo dõi task</value></data>
   <data name="TaskMonitorBackgroundColor" xml:space="preserve"><value>Màu nền của bảng theo dõi task</value></data>
   <data name="TaskMonitorBackgroundModeTheme" xml:space="preserve"><value>Tự động theo theme</value></data>

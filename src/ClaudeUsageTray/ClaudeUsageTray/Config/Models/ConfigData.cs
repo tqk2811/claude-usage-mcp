@@ -21,6 +21,9 @@ public sealed record ConfigData
     public const double MinTaskMonitorTextOpacity = 0.3;
     public const double MaxTaskMonitorTextOpacity = 1.0;
     public const double DefaultTaskMonitorTextOpacity = 1.0;
+    public const double MinTaskMonitorFontSize = 9;
+    public const double MaxTaskMonitorFontSize = 24;
+    public const double DefaultTaskMonitorFontSize = 12;
     public const string DefaultTaskMonitorBackgroundColor = "#202020";
     public const string DefaultTaskMonitorTextColor = "#FFFFFF";
     public const double MinTaskMonitorWidth = 220;
@@ -84,6 +87,9 @@ public sealed record ConfigData
 
     /// <summary>Opacity of the task monitor text and icons, kept within [<see cref="MinTaskMonitorTextOpacity"/>, <see cref="MaxTaskMonitorTextOpacity"/>].</summary>
     public double TaskMonitorTextOpacity { get; set; } = DefaultTaskMonitorTextOpacity;
+
+    /// <summary>Base font size of the task monitor in DIPs (smaller texts keep their ratio to it), kept within [<see cref="MinTaskMonitorFontSize"/>, <see cref="MaxTaskMonitorFontSize"/>].</summary>
+    public double TaskMonitorFontSize { get; set; } = DefaultTaskMonitorFontSize;
 
     /// <summary>Where the task monitor card color comes from; with <see cref="TaskMonitorBackgroundMode.Custom"/> the text colors follow the luminance of <see cref="TaskMonitorBackgroundColor"/>.</summary>
     public TaskMonitorBackgroundMode TaskMonitorBackgroundMode { get; set; } = TaskMonitorBackgroundMode.Theme;

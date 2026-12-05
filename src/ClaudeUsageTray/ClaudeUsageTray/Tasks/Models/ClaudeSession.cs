@@ -23,4 +23,7 @@ public sealed record ClaudeSession
 
     /// <summary>When <see cref="MainState"/> last changed; meaningless while <see cref="MainSessionState.Unknown"/>.</summary>
     public DateTimeOffset MainStateSince { get; init; }
+
+    /// <summary>Context window size of the main conversation (usage of its last assistant message); <c>null</c> while unknown.</summary>
+    public long? ContextTokens { get; init; }
 }

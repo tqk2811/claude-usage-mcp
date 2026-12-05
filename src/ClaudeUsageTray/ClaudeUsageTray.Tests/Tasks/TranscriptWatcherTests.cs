@@ -224,4 +224,69 @@ public sealed class TranscriptWatcherTests : IDisposable
     [InlineData("""{"type":"assistant","timestamp":"not a time"}""")]
     [InlineData("not json \"assistant\"")]
     public void ParseMainLine_IgnoresOtherLines(string line) => Assert.Null(TranscriptWatcher.ParseMainLine(line));
+
+    private static string UsageLine(bool sidechain, string usage)
+        => """{"type":"assistant","isSidechain":""" + (sidechain ? "true" : "false")
+            + ""","timestamp":"2026-12-02T10:00:00Z","message":{"role":"assistant","usage":""" + usage + "}}";
+
+    private const string FullUsage = """{"input_tokens":2,"cache_creation_input_tokens":3008,"cache_read_input_tokens":55972,"output_tokens":204}""";
+
+    [Fact]
+    public void ParseContextTokens_SumsUsageFields()
+    {
+        Assert.Equal(59186, TranscriptWatcher.ParseContextTokens(UsageLine(false, FullUsage), sidechain: false));
+        Assert.Equal(10, TranscriptWatcher.ParseContextTokens(UsageLine(false, """{"input_tokens":10}"""), sidechain: false));
+        Assert.Equal(59186, TranscriptWatcher.ParseContextTokens(UsageLine(true, FullUsage), sidechain: true));
+    }
+
+    [Theory]
+    [InlineData("""{"type":"assistant","isSidechain":true,"message":{"usage":{"input_tokens":5}}}""")]
+    [InlineData("""{"type":"assistant","message":{"role":"assistant"}}""")]
+    [InlineData("""{"type":"user","message":{"role":"assistant","usage":{"input_tokens":5}}}""")]
+    [InlineData("not json \"usage\" \"assistant\"")]
+    public void ParseContextTokens_IgnoresOtherLines(string line) => Assert.Null(TranscriptWatcher.ParseContextTokens(line, sidechain: false));
+
+    [Fact]
+    public void Poll_LastMainAssistantUsage_SetsSessionContext()
+    {
+        StartTask("t1");
+        _watcher.Poll();
+        Assert.Null(_registry.GetSnapshot().Single().ContextTokens);
+        Append(UsageLine(false, """{"input_tokens":100,"output_tokens":5}""") + "\n"
+            + UsageLine(true, """{"input_tokens":999999}""") + "\n"
+            + UsageLine(false, """{"input_tokens":200,"cache_read_input_tokens":50}""") + "\n"
+            + """{"type":"user","message":"next"}""" + "\n");
+        _watcher.Poll();
+        Assert.Equal(250, _registry.GetSnapshot().Single().ContextTokens);
+    }
+
+    [Fact]
+    public void Poll_AgentTranscript_SetsAgentContext()
+    {
+        _registry.Apply(new HookEvent
+        {
+            Kind = HookEventKind.TaskStarted,
+            SessionId = "s",
+            TranscriptPath = _transcript,
+            TaskId = "a1",
+            TaskKind = TaskKind.Subagent,
+            Description = "agent",
+        });
+        string agentPath = TranscriptWatcher.AgentTranscriptPath(_transcript, "a1")!;
+        Assert.Equal(Path.Combine(_dir, "s", "subagents", "agent-a1.jsonl"), agentPath);
+        _watcher.Poll();
+        Assert.Null(_registry.GetSnapshot().Single().Tasks.Single().ContextTokens); // no agent transcript yet
+
+        Directory.CreateDirectory(Path.GetDirectoryName(agentPath)!);
+        File.WriteAllText(agentPath, UsageLine(true, FullUsage) + "\n");
+        _watcher.Poll();
+        Assert.Equal(59186, _registry.GetSnapshot().Single().Tasks.Single().ContextTokens);
+        Assert.Null(_registry.GetSnapshot().Single().ContextTokens); // the agent's usage is not the session's
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("../x")]
+    [InlineData("a/b")]
+    public void AgentTranscriptPath_RejectsUnsafeIds(string id) => Assert.Null(TranscriptWatcher.AgentTranscriptPath("C:/p/s.jsonl", id));
 }

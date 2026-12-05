@@ -53,6 +53,30 @@ public class TaskMonitorTextTests
         => Assert.Equal(expected, ElapsedFormatter.Format(TimeSpan.FromSeconds(seconds)));
 
     [Theory]
+    [InlineData(0, "0")]
+    [InlineData(950, "950")]
+    [InlineData(1000, "1.0k")]
+    [InlineData(84_249, "84.2k")]
+    [InlineData(999_949, "999.9k")]
+    [InlineData(999_950, "1.0M")]
+    [InlineData(1_234_567, "1.2M")]
+    [InlineData(-5, "0")]
+    public void TokenCountFormatter_Formats(long tokens, string expected)
+        => Assert.Equal(expected, TokenCountFormatter.Format(tokens));
+
+    [Theory]
+    [InlineData(12, 12, 11, 62)]
+    [InlineData(24, 24, 22, 124)]
+    [InlineData(3, 9, 8.25, 46.5)]
+    [InlineData(double.NaN, 12, 11, 62)]
+    public void TaskMonitorFontSizes_KeepDefaultRatios(double size, double expectedBase, double expectedSmall, double expectedKind)
+    {
+        Assert.Equal(expectedBase, TaskMonitorFontSizes.Base(size), 6);
+        Assert.Equal(expectedSmall, TaskMonitorFontSizes.Small(size), 6);
+        Assert.Equal(expectedKind, TaskMonitorFontSizes.KindColumnWidth(size), 6);
+    }
+
+    [Theory]
     [InlineData("en")]
     [InlineData("vi")]
     public void CronLabels_Exist(string culture)

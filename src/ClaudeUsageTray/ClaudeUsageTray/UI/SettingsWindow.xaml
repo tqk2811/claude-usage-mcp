@@ -146,6 +146,20 @@
 
                     <ui:CardControl Margin="0,0,0,4">
                         <ui:CardControl.Icon>
+                            <ui:SymbolIcon Symbol="TextFont24" />
+                        </ui:CardControl.Icon>
+                        <ui:CardControl.Header>
+                            <TextBlock Text="{loc:Tr TaskMonitorFontSize}" FontSize="14" />
+                        </ui:CardControl.Header>
+                        <StackPanel Orientation="Horizontal">
+                            <Slider x:Name="FontSizeSlider" Width="160" VerticalAlignment="Center" Minimum="9" Maximum="24" SmallChange="1"
+                                    LargeChange="2" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="OnFontSizeChanged" />
+                            <TextBlock x:Name="FontSizeText" Width="44" Margin="8,0,0,0" VerticalAlignment="Center" TextAlignment="Right" />
+                        </StackPanel>
+                    </ui:CardControl>
+
+                    <ui:CardControl Margin="0,0,0,4">
+                        <ui:CardControl.Icon>
                             <ui:SymbolIcon Symbol="Color24" />
                         </ui:CardControl.Icon>
                         <ui:CardControl.Header>

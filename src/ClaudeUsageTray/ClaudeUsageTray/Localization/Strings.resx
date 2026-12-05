@@ -86,6 +86,7 @@ Starting with default settings.</value></data>
   <data name="TaskMonitorMainWaiting" xml:space="preserve"><value>Stopped</value></data>
   <data name="TaskMonitorMainAwaitingUser" xml:space="preserve"><value>Waiting for your answer</value></data>
   <data name="TaskMonitorMainPaused" xml:space="preserve"><value>Paused</value></data>
+  <data name="TaskMonitorContextTokens" xml:space="preserve"><value>{0} tokens</value></data>
   <data name="TaskMonitorUnknownFolder" xml:space="preserve"><value>(unknown folder)</value></data>
   <data name="TaskKindShell" xml:space="preserve"><value>Shell</value></data>
   <data name="TaskKindSubagent" xml:space="preserve"><value>Agent</value></data>
@@ -94,6 +95,7 @@ Starting with default settings.</value></data>
   <data name="TaskMonitorCrons" xml:space="preserve"><value>Cron</value></data>
   <data name="TaskMonitorCronsTip" xml:space="preserve"><value>Scheduled prompts (CronCreate) of this session</value></data>
   <data name="TaskMonitorBackgroundOpacity" xml:space="preserve"><value>Task monitor background opacity</value></data>
+  <data name="TaskMonitorFontSize" xml:space="preserve"><value>Task monitor font size</value></data>
   <data name="TaskMonitorTextOpacity" xml:space="preserve"><value>Task monitor text opacity</value></data>
   <data name="TaskMonitorBackgroundColor" xml:space="preserve"><value>Task monitor background color</value></data>
   <data name="TaskMonitorBackgroundModeTheme" xml:space="preserve"><value>Automatic (follow theme)</value></data>

@@ -128,6 +128,16 @@ public partial class TaskMonitorWindow : Window
         ApplyExtendedStyle();
     }
 
+    /// <summary>Base font size of the whole window; the smaller texts and the task kind column keep their ratio to it.</summary>
+    public void ApplyFontSize(double size)
+    {
+        size = TaskMonitorFontSizes.Base(size);
+        FontSize = size;
+        Resources["TmSmallFontSize"] = TaskMonitorFontSizes.Small(size);
+        Resources["TmKindColumnWidth"] = new GridLength(TaskMonitorFontSizes.KindColumnWidth(size));
+        ScheduleFitHeight();
+    }
+
     /// <summary>
     /// Turns auto height on or off. On: the height follows the content (see <see cref="FitHeightToContent"/>) and the
     /// top/bottom edges no longer resize. Off: the user's own height (<see cref="UserHeight"/>, never changed by auto

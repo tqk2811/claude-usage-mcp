@@ -156,6 +156,7 @@ public sealed class TaskMonitorController : IDisposable
                 _window?.ApplyOverlay(config.TaskMonitorBackgroundOpacity, config.TaskMonitorTextOpacity, config.TaskMonitorClickThrough, config.TaskMonitorBackgroundMode == TaskMonitorBackgroundMode.Custom ? config.TaskMonitorBackgroundColor : null,
                 config.TaskMonitorTextMode == TaskMonitorTextMode.Custom ? config.TaskMonitorTextColor : null);
                 _window?.ApplyAutoHeight(config.TaskMonitorAutoHeight);
+                _window?.ApplyFontSize(config.TaskMonitorFontSize);
                 UpdateVisibility();
             }
             ShowHookError();
@@ -193,6 +194,7 @@ public sealed class TaskMonitorController : IDisposable
         _window = new TaskMonitorWindow(_viewModel, config.Theme, config.TaskMonitorLeft, config.TaskMonitorTop,
             config.TaskMonitorWidth, config.TaskMonitorHeight, config.TaskMonitorBackgroundOpacity, config.TaskMonitorTextOpacity, config.TaskMonitorClickThrough, config.TaskMonitorBackgroundMode == TaskMonitorBackgroundMode.Custom ? config.TaskMonitorBackgroundColor : null,
                 config.TaskMonitorTextMode == TaskMonitorTextMode.Custom ? config.TaskMonitorTextColor : null, config.TaskMonitorAutoHeight);
+        _window.ApplyFontSize(config.TaskMonitorFontSize);
         _window.Moved += OnWindowMoved;
         _window.Resized += OnWindowMoved;
         UpdateVisibility();

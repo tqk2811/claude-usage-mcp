@@ -26,6 +26,7 @@ public sealed class AppConfigTests : IDisposable
         AppConfig config = NewConfig();
         Assert.Equal(0.85, config.Current.TaskMonitorBackgroundOpacity);
         Assert.Equal(1.0, config.Current.TaskMonitorTextOpacity);
+        Assert.Equal(12, config.Current.TaskMonitorFontSize);
         Assert.False(config.Current.TaskMonitorClickThrough);
         Assert.False(config.Current.TaskMonitorAutoHide);
     }
@@ -55,6 +56,19 @@ public sealed class AppConfigTests : IDisposable
         AppConfig config = NewConfig();
         config.Update(c => c with { TaskMonitorTextOpacity = value });
         Assert.Equal(expected, config.Current.TaskMonitorTextOpacity);
+    }
+
+    [Theory]
+    [InlineData(5.0, 9.0)]
+    [InlineData(9.0, 9.0)]
+    [InlineData(16.0, 16.0)]
+    [InlineData(40.0, 24.0)]
+    [InlineData(double.NaN, 12.0)]
+    public void Update_ClampsTaskMonitorFontSize(double value, double expected)
+    {
+        AppConfig config = NewConfig();
+        config.Update(c => c with { TaskMonitorFontSize = value });
+        Assert.Equal(expected, config.Current.TaskMonitorFontSize);
     }
 
     [Theory]
@@ -163,9 +177,10 @@ public sealed class AppConfigTests : IDisposable
     public void OverlaySettings_SurviveReload_AndMissingKeysGetDefaults()
     {
         AppConfig config = NewConfig();
-        config.Update(c => c with { TaskMonitorBackgroundOpacity = 0.6, TaskMonitorTextOpacity = 0.7, TaskMonitorClickThrough = true, TaskMonitorAutoHide = true });
+        config.Update(c => c with { TaskMonitorBackgroundOpacity = 0.6, TaskMonitorTextOpacity = 0.7, TaskMonitorClickThrough = true, TaskMonitorAutoHide = true, TaskMonitorFontSize = 16 });
         AppConfig reloaded = new(config.FilePath);
         reloaded.Load();
+        Assert.Equal(16, reloaded.Current.TaskMonitorFontSize);
         Assert.Equal(0.6, reloaded.Current.TaskMonitorBackgroundOpacity);
         Assert.Equal(0.7, reloaded.Current.TaskMonitorTextOpacity);
         Assert.True(reloaded.Current.TaskMonitorClickThrough);
@@ -175,6 +190,7 @@ public sealed class AppConfigTests : IDisposable
         reloaded.Load();
         Assert.Equal(ConfigData.DefaultTaskMonitorBackgroundOpacity, reloaded.Current.TaskMonitorBackgroundOpacity);
         Assert.Equal(ConfigData.DefaultTaskMonitorTextOpacity, reloaded.Current.TaskMonitorTextOpacity);
+        Assert.Equal(ConfigData.DefaultTaskMonitorFontSize, reloaded.Current.TaskMonitorFontSize);
     }
 
     [Theory]

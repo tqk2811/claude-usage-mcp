@@ -27,6 +27,7 @@ public sealed class SessionItem : ObservableObject
             ? LocalizationManager.Instance["TaskMonitorMainPaused"]
             : LocalizationManager.Instance[MainSessionStateText.ResourceKey(session.MainState)];
         _mainStateSince = session.MainStateSince;
+        ContextText = TokenCountFormatter.FormatText(session.ContextTokens);
         Tasks = session.Tasks.Select(x => new TaskItem(x, now)).ToList();
         // Cron jobs are listed apart and never count as running work (no effect on MainText or colors).
         Crons = session.Crons.Select(x => new CronItem(x, now, zone)).ToList();
@@ -40,6 +41,11 @@ public sealed class SessionItem : ObservableObject
     public MainSessionState MainState { get; }
 
     public string MainText { get; }
+
+    /// <summary>Context window size of the main conversation, e.g. <c>84.2k tokens</c>; empty while unknown.</summary>
+    public string ContextText { get; }
+
+    public bool HasContext => ContextText.Length > 0;
 
     /// <summary>No timer while the state is unknown (no start time to count from).</summary>
     public bool HasMainElapsed => MainState != MainSessionState.Unknown;

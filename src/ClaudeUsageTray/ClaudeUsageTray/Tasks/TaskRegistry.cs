@@ -104,6 +104,42 @@ public sealed class TaskRegistry
             Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>Sets the context window size of the main conversation, read from its transcript.</summary>
+    public void SetContextTokens(string sessionId, long tokens)
+    {
+        bool changed = false;
+        lock (_lock)
+        {
+            if (_sessions.TryGetValue(sessionId, out SessionState? session) && session.ContextTokens != tokens)
+            {
+                session.ContextTokens = tokens;
+                changed = true;
+            }
+        }
+        if (changed)
+            Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Sets the context window size of a running task (a subagent), read from its own transcript.</summary>
+    public void SetTaskContextTokens(string sessionId, string taskId, long tokens)
+    {
+        bool changed = false;
+        lock (_lock)
+        {
+            if (_sessions.TryGetValue(sessionId, out SessionState? session))
+            {
+                int index = session.Tasks.FindIndex(x => x.Id == taskId);
+                if (index >= 0 && session.Tasks[index].ContextTokens != tokens)
+                {
+                    session.Tasks[index] = session.Tasks[index] with { ContextTokens = tokens };
+                    changed = true;
+                }
+            }
+        }
+        if (changed)
+            Changed?.Invoke(this, EventArgs.Empty);
+    }
+
     /// <summary>Marks activity seen outside hooks (transcript written at <paramref name="at"/>).</summary>
     public void Touch(string sessionId, DateTimeOffset at)
     {
@@ -292,6 +328,8 @@ public sealed class TaskRegistry
 
         public DateTimeOffset MainStateSince { get; private set; }
 
+        public long? ContextTokens { get; set; }
+
         /// <summary>Cron jobs by ID, in the order they were added.</summary>
         public Dictionary<string, CronJob> Crons { get; } = new(StringComparer.Ordinal);
 
@@ -348,6 +386,7 @@ public sealed class TaskRegistry
             Crons = Crons.Values.Where(x => x.IsAlive(now)).OrderBy(x => x.NextFireAt).ToList(),
             MainState = MainState,
             MainStateSince = MainStateSince,
+            ContextTokens = ContextTokens,
         };
     }
 }

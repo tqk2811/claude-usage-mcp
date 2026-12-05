@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:loc="clr-namespace:ClaudeUsageTray.Localization"
+        xmlns:sys="clr-namespace:System;assembly=mscorlib"
         Title="{loc:Tr TaskMonitorTitle}" Width="340" Height="160" MinWidth="220" MinHeight="80"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize" Topmost="True"
         ShowInTaskbar="False" ShowActivated="False" FontFamily="Segoe UI" FontSize="12"
@@ -11,6 +12,9 @@
          ResizeMode stays NoResize: the code-behind starts the system sizing loop (SC_SIZE) and shows the sizing cursors itself. -->
     <!-- Plain WPF on purpose: the WPF-UI dictionaries are only merged while the settings window is open. -->
     <Window.Resources>
+        <!-- Set by ApplyFontSize from the base font size; these defaults match the default 12. -->
+        <sys:Double x:Key="TmSmallFontSize">11</sys:Double>
+        <GridLength x:Key="TmKindColumnWidth">62</GridLength>
         <SolidColorBrush x:Key="TmBackground" Color="#F3F3F3" />
         <SolidColorBrush x:Key="TmBorder" Color="#D0D0D0" />
         <SolidColorBrush x:Key="TmForeground" Color="#1B1B1B" />
@@ -114,6 +118,7 @@
                                 <Grid Margin="8,2,0,0">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
@@ -137,7 +142,21 @@
                                     </Ellipse>
                                     <TextBlock Grid.Column="1" Text="{Binding MainText}" FontStyle="Italic"
                                                Foreground="{DynamicResource TmSecondary}" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Grid.Column="2" Text="{Binding MainElapsed}" Margin="8,0,0,0"
+                                    <!-- Context window size of the main conversation: " · 84.2k tokens". -->
+                                    <TextBlock Grid.Column="2" Foreground="{DynamicResource TmSecondary}" TextTrimming="CharacterEllipsis">
+                                        <Run Text=" · " /><Run Text="{Binding ContextText, Mode=OneWay}" />
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasContext}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock Grid.Column="3" Text="{Binding MainElapsed}" Margin="8,0,0,0"
                                                Foreground="{DynamicResource TmSecondary}" FontFamily="Consolas">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
@@ -156,7 +175,7 @@
                                         <DataTemplate>
                                             <Grid Margin="0,2,0,2">
                                                 <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="62" />
+                                                    <ColumnDefinition Width="{DynamicResource TmKindColumnWidth}" />
                                                     <ColumnDefinition Width="*" />
                                                     <ColumnDefinition Width="Auto" />
                                                 </Grid.ColumnDefinitions>
@@ -169,7 +188,20 @@
                                                            Foreground="{DynamicResource TmForeground}" TextTrimming="CharacterEllipsis" />
                                                 <TextBlock Grid.Column="2" Text="{Binding Elapsed}" Margin="8,0,0,0"
                                                            Foreground="{DynamicResource TmSecondary}" FontFamily="Consolas" />
-                                                <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Model}" FontSize="11"
+                                                <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding ContextText}" FontSize="{DynamicResource TmSmallFontSize}" Margin="8,0,0,0"
+                                                           HorizontalAlignment="Right" Foreground="{DynamicResource TmSecondary}">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding HasContext}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Visible" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Model}" FontSize="{DynamicResource TmSmallFontSize}"
                                                            Foreground="{DynamicResource TmSecondary}" TextTrimming="CharacterEllipsis">
                                                     <TextBlock.Style>
                                                         <Style TargetType="TextBlock">
@@ -198,7 +230,7 @@
                                             </Style.Triggers>
                                         </Style>
                                     </StackPanel.Style>
-                                    <TextBlock Text="{loc:Tr TaskMonitorCrons}" ToolTip="{loc:Tr TaskMonitorCronsTip}" FontSize="11"
+                                    <TextBlock Text="{loc:Tr TaskMonitorCrons}" ToolTip="{loc:Tr TaskMonitorCronsTip}" FontSize="{DynamicResource TmSmallFontSize}"
                                                Foreground="{DynamicResource TmSecondary}" />
                                     <ItemsControl ItemsSource="{Binding Crons}">
                                         <ItemsControl.ItemTemplate>

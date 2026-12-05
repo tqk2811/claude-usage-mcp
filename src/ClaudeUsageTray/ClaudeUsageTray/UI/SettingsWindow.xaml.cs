@@ -139,6 +139,8 @@ public partial class SettingsWindow : FluentWindow
         BackgroundOpacityText.Text = data.TaskMonitorBackgroundOpacity.ToString("P0");
         TextOpacitySlider.Value = data.TaskMonitorTextOpacity;
         TextOpacityText.Text = data.TaskMonitorTextOpacity.ToString("P0");
+        FontSizeSlider.Value = data.TaskMonitorFontSize;
+        FontSizeText.Text = data.TaskMonitorFontSize.ToString(CultureInfo.InvariantCulture);
         ShowBackgroundColor(data);
         ShowTextColor(data);
         ClickThroughBox.IsChecked = data.TaskMonitorClickThrough;
@@ -307,6 +309,17 @@ public partial class SettingsWindow : FluentWindow
         double value = Math.Round(e.NewValue, 2);
         TextOpacityText.Text = value.ToString("P0");
         TrySave(c => c with { TaskMonitorTextOpacity = value });
+    }
+
+    /// <summary>Live: the overlay text size follows the slider while it is dragged.</summary>
+    private void OnFontSizeChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        // Same guard as OnBackgroundOpacityChanged: raised during InitializeComponent before FontSizeText exists.
+        if (_loading || !IsInitialized)
+            return;
+        double value = Math.Round(e.NewValue);
+        FontSizeText.Text = value.ToString(CultureInfo.InvariantCulture);
+        TrySave(c => c with { TaskMonitorFontSize = value });
     }
 
     /// <summary>Shows the stored background color and mode: the strip only in Custom mode.</summary>

@@ -15,4 +15,7 @@ public sealed record RunningTask
     public string? Model { get; init; }
 
     public required DateTimeOffset StartedAt { get; init; }
+
+    /// <summary>Context window size of a subagent (usage of the last assistant message in its own transcript); <c>null</c> while unknown or for other kinds.</summary>
+    public long? ContextTokens { get; init; }
 }
