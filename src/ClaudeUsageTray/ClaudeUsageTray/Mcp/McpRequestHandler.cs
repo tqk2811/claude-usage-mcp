@@ -30,7 +30,7 @@ public sealed class McpRequestHandler
     private readonly TimeProvider _time;
 
     /// <param name="tasks">Source of <c>get_tasks</c>; <c>null</c> hides the tool.</param>
-    /// <param name="isTaskMonitorEnabled">Whether the Task monitor is on; <c>get_tasks</c> is hidden and refused while off. Default: always on.</param>
+    /// <param name="isTaskMonitorEnabled">Whether the Task monitor is on; <c>get_tasks</c> returns an error while off. Default: always on.</param>
     public McpRequestHandler(UsageProvider usage, TaskRegistry? tasks = null, Func<bool>? isTaskMonitorEnabled = null, TimeProvider? time = null)
     {
         _usage = usage;
@@ -137,7 +137,8 @@ public sealed class McpRequestHandler
     private JsonArray BuildToolList()
     {
         JsonArray list = new(BuildTool());
-        if (_tasks is not null && _isTaskMonitorEnabled())
+        // Listed even while the monitor is off: clients cache tools/list at connect time; the call reports the state.
+        if (_tasks is not null)
             list.Add(BuildTasksTool());
         return list;
     }

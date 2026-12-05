@@ -55,12 +55,12 @@ public sealed class McpRequestHandlerTasksTests : IDisposable
     }
 
     [Fact]
-    public async Task ToolsList_IncludesGetTasks_OnlyWithRegistryAndEnabled()
+    public async Task ToolsList_IncludesGetTasks_OnlyWithRegistry()
     {
         Assert.Equal(["get_usage", "get_tasks"], await ToolNamesAsync(Handler()));
         Assert.Equal(["get_usage"], await ToolNamesAsync(Handler(withRegistry: false)));
         _enabled = false;
-        Assert.Equal(["get_usage"], await ToolNamesAsync(Handler()));
+        Assert.Equal(["get_usage", "get_tasks"], await ToolNamesAsync(Handler())); // still listed while off
     }
 
     [Fact]

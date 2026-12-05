@@ -24,7 +24,7 @@ Reported windows: every top-level object of the response with a numeric `utiliza
 plus one `weekly_<model>` window per model-scoped weekly limit in the response's `limits[]` (kind `weekly_scoped`),
 e.g. `weekly_fable` labelled `Weekly (Fable)`; utilization is `percent_precise` (or `percent`).
 
-`get_tasks` (tray HTTP server only; the Node stdio server does not have it) — running subagents and background tasks of open Claude Code sessions, from the Task monitor: per session the main state, context tokens, and per task kind, model, elapsed seconds, context tokens and last activity. Args: `cwd` (only sessions in that directory), `session_id`, `include_crons` (also list cron jobs). Listed and callable only while the Task monitor is on (tray menu or Settings); otherwise it is hidden and a call returns an error.
+`get_tasks` (tray HTTP server only; the Node stdio server does not have it) — running subagents and background tasks of open Claude Code sessions, from the Task monitor: per session the main state, context tokens, and per task kind, model, elapsed seconds, context tokens and last activity. Args: `cwd` (only sessions in that directory), `session_id`, `include_crons` (also list cron jobs). Always listed, but only works while the Task monitor is on (tray menu or Settings); otherwise a call returns an error.
 
 ## Cache & concurrency
 
