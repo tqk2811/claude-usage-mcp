@@ -1,8 +1,10 @@
 using System.Collections;
 using System.Globalization;
 using System.Resources;
+using ClaudeUsageTray.Config.Enums;
 using ClaudeUsageTray.Localization;
 using ClaudeUsageTray.Tasks.Enums;
+using ClaudeUsageTray.Tasks.Models;
 using ClaudeUsageTray.UI.Helpers;
 
 namespace ClaudeUsageTray.Tests.UI;
@@ -65,10 +67,33 @@ public class TaskMonitorTextTests
         => Assert.Equal(expected, TokenCountFormatter.Format(tokens));
 
     [Theory]
-    [InlineData(12, 12, 11, 62)]
-    [InlineData(24, 24, 22, 124)]
-    [InlineData(3, 9, 8.25, 46.5)]
-    [InlineData(double.NaN, 12, 11, 62)]
+    [InlineData(AgentActivitySource.TextOrTool, "Read A.cs")]
+    [InlineData(AgentActivitySource.TextOnly, "Looking at A")]
+    public void AgentActivityText_SelectsBySource(AgentActivitySource source, string expected)
+    {
+        RunningTask task = new()
+        {
+            Id = "a", Kind = TaskKind.Subagent, Description = "d", StartedAt = DateTimeOffset.UnixEpoch,
+            LastActivity = "Read A.cs", LastText = "Looking at A",
+        };
+        Assert.Equal(expected, AgentActivityText.Select(task, source));
+    }
+
+    [Theory]
+    [InlineData("claude-opus-5-5", "opus-5-5")]
+    [InlineData("Claude-Sonnet-5-5", "Sonnet-5-5")]
+    [InlineData("opus", "opus")]
+    [InlineData("claude-", "claude-")]
+    [InlineData(null, "")]
+    [InlineData("  ", "")]
+    public void ModelNameFormatter_StripsClaudePrefix(string? model, string expected)
+        => Assert.Equal(expected, ModelNameFormatter.Short(model));
+
+    [Theory]
+    [InlineData(12, 12, 11, 72)]
+    [InlineData(24, 24, 22, 144)]
+    [InlineData(3, 9, 8.25, 54)]
+    [InlineData(double.NaN, 12, 11, 72)]
     public void TaskMonitorFontSizes_KeepDefaultRatios(double size, double expectedBase, double expectedSmall, double expectedKind)
     {
         Assert.Equal(expectedBase, TaskMonitorFontSizes.Base(size), 6);

@@ -284,6 +284,91 @@ public sealed class TranscriptWatcherTests : IDisposable
         Assert.Null(_registry.GetSnapshot().Single().ContextTokens); // the agent's usage is not the session's
     }
 
+    private static string ContentLine(bool sidechain, string content)
+        => """{"type":"assistant","isSidechain":""" + (sidechain ? "true" : "false")
+            + ""","message":{"role":"assistant","content":""" + content + "}}";
+
+    [Theory]
+    [InlineData("""[{"type":"text","text":"\n  Checking the proxy  \nsecond line"}]""", "Checking the proxy")]
+    [InlineData("""[{"type":"text","text":"x"},{"type":"thinking","thinking":"hmm"}]""", "x")]
+    [InlineData("""[{"type":"tool_use","name":"Bash","input":{"command":"git status","description":"Show status"}}]""", "Show status")]
+    [InlineData("""[{"type":"tool_use","name":"PowerShell","input":{"command":"\nls\nmore"}}]""", "ls")]
+    [InlineData("""[{"type":"tool_use","name":"Read","input":{"file_path":"D:\\src\\App.cs"}}]""", "Read App.cs")]
+    [InlineData("""[{"type":"tool_use","name":"Edit","input":{"file_path":"/a/b/c.xaml"}}]""", "Edit c.xaml")]
+    [InlineData("""[{"type":"tool_use","name":"Write","input":{}}]""", "Write")]
+    [InlineData("""[{"type":"tool_use","name":"Grep","input":{"pattern":"Foo\\(","path":"x"}}]""", @"Grep Foo\(")]
+    [InlineData("""[{"type":"tool_use","name":"Glob","input":{"pattern":"**/*.cs"}}]""", "Glob **/*.cs")]
+    [InlineData("""[{"type":"tool_use","name":"WebFetch","input":{"url":"u"}}]""", "WebFetch")]
+    [InlineData("""[{"type":"tool_use","name":"Agent","input":{"description":"Find bugs"}}]""", "Agent: Find bugs")]
+    [InlineData("""[{"type":"text","text":"before"},{"type":"tool_use","name":"Glob","input":{"pattern":"*"}}]""", "Glob *")]
+    public void ParseLastActivity_DescribesLastBlock(string content, string expected)
+        => Assert.Equal(expected, TranscriptWatcher.ParseLastActivity(ContentLine(true, content)));
+
+    [Theory]
+    [InlineData("""[{"type":"thinking","thinking":"hmm"}]""")]
+    [InlineData("""[{"type":"text","text":"  \n "}]""")]
+    [InlineData("""[]""")]
+    [InlineData("\"plain string\"")]
+    public void ParseLastActivity_NothingToShow_ReturnsNull(string content)
+        => Assert.Null(TranscriptWatcher.ParseLastActivity(ContentLine(true, content)));
+
+    [Fact]
+    public void ParseLastActivity_IgnoresMainConversationAndOtherLines()
+    {
+        Assert.Null(TranscriptWatcher.ParseLastActivity(ContentLine(false, """[{"type":"text","text":"main"}]""")));
+        Assert.Null(TranscriptWatcher.ParseLastActivity("""{"type":"user","isSidechain":true,"message":{"role":"assistant","content":[{"type":"text","text":"x"}]}}"""));
+        Assert.Null(TranscriptWatcher.ParseLastActivity("not json \"assistant\" \"content\""));
+    }
+
+    [Theory]
+    [InlineData("""[{"type":"text","text":"plan"},{"type":"tool_use","name":"Glob","input":{"pattern":"*"}}]""", "plan")]
+    [InlineData("""[{"type":"tool_use","name":"Glob","input":{"pattern":"*"}}]""", null)]
+    [InlineData("""[{"type":"text","text":"a"},{"type":"text","text":"b"},{"type":"thinking","thinking":"t"}]""", "b")]
+    public void ParseLastText_IgnoresToolCalls(string content, string? expected)
+        => Assert.Equal(expected, TranscriptWatcher.ParseLastText(ContentLine(true, content)));
+
+    [Fact]
+    public void ParseLastActivity_CapsLongText()
+    {
+        string content = "[{\"type\":\"text\",\"text\":\"" + new string('a', 500) + "\"}]";
+        string text = TranscriptWatcher.ParseLastActivity(ContentLine(true, content))!;
+        Assert.Equal(TranscriptWatcher.MaxActivityLength, text.Length);
+        Assert.EndsWith("\u2026", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Poll_AgentTranscript_SetsLastActivity()
+    {
+        _registry.Apply(new HookEvent
+        {
+            Kind = HookEventKind.TaskStarted,
+            SessionId = "s",
+            TranscriptPath = _transcript,
+            TaskId = "a1",
+            TaskKind = TaskKind.Subagent,
+            Description = "agent",
+        });
+        string agentPath = TranscriptWatcher.AgentTranscriptPath(_transcript, "a1")!;
+        Directory.CreateDirectory(Path.GetDirectoryName(agentPath)!);
+        File.WriteAllText(agentPath, ContentLine(true, """[{"type":"tool_use","name":"Read","input":{"file_path":"C:/x/A.cs"}}]""") + "\n"
+            + ContentLine(true, """[{"type":"thinking","thinking":"t"}]""") + "\n");
+        int changes = 0;
+        _registry.Changed += (_, _) => changes++;
+        _watcher.Poll();
+        Assert.Equal("Read A.cs", _registry.GetSnapshot().Single().Tasks.Single().LastActivity);
+        Assert.Null(_registry.GetSnapshot().Single().Tasks.Single().LastText);
+        Assert.Equal(1, changes);
+        File.AppendAllText(agentPath, ContentLine(true, """[{"type":"text","text":"Found it"}]""") + "\n"
+            + ContentLine(true, """[{"type":"tool_use","name":"Glob","input":{"pattern":"*"}}]""") + "\n");
+        _watcher.Poll();
+        RunningTask agent = _registry.GetSnapshot().Single().Tasks.Single();
+        Assert.Equal("Glob *", agent.LastActivity);
+        Assert.Equal("Found it", agent.LastText); // a tool call keeps the previous text
+        changes = 0;
+        _registry.SetTaskLastActivity("s", "a1", "Glob *");
+        Assert.Equal(0, changes); // unchanged values fire nothing
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("../x")]

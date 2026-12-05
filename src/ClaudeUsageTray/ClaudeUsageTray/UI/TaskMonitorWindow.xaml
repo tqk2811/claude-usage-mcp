@@ -14,7 +14,7 @@
     <Window.Resources>
         <!-- Set by ApplyFontSize from the base font size; these defaults match the default 12. -->
         <sys:Double x:Key="TmSmallFontSize">11</sys:Double>
-        <GridLength x:Key="TmKindColumnWidth">62</GridLength>
+        <GridLength x:Key="TmKindColumnWidth">72</GridLength>
         <SolidColorBrush x:Key="TmBackground" Color="#F3F3F3" />
         <SolidColorBrush x:Key="TmBorder" Color="#D0D0D0" />
         <SolidColorBrush x:Key="TmForeground" Color="#1B1B1B" />
@@ -201,13 +201,28 @@
                                                         </Style>
                                                     </TextBlock.Style>
                                                 </TextBlock>
-                                                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Model}" FontSize="{DynamicResource TmSmallFontSize}"
-                                                           Foreground="{DynamicResource TmSecondary}" TextTrimming="CharacterEllipsis">
+                                                <TextBlock Grid.Row="1" Text="{Binding ShortModel}" ToolTip="{Binding Model}" FontSize="{DynamicResource TmSmallFontSize}"
+                                                           Foreground="{DynamicResource TmSecondary}" TextTrimming="CharacterEllipsis" Margin="0,0,4,0">
                                                     <TextBlock.Style>
                                                         <Style TargetType="TextBlock">
                                                             <Setter Property="Visibility" Value="Collapsed" />
                                                             <Style.Triggers>
                                                                 <DataTrigger Binding="{Binding HasModel}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Visible" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                                <!-- Latest activity of a subagent (last text or tool call in its transcript). -->
+                                                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding LastActivity}" ToolTip="{Binding LastActivity}"
+                                                           FontSize="{DynamicResource TmSmallFontSize}" Foreground="{DynamicResource TmSecondary}"
+                                                           TextTrimming="CharacterEllipsis" TextWrapping="NoWrap">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding HasLastActivity}" Value="True">
                                                                     <Setter Property="Visibility" Value="Visible" />
                                                                 </DataTrigger>
                                                             </Style.Triggers>

@@ -149,6 +149,23 @@ public sealed class AppConfigTests : IDisposable
     }
 
     [Fact]
+    public void AgentActivitySource_DefaultsToTextOrTool_AndSurvivesReload()
+    {
+        AppConfig config = NewConfig();
+        Assert.Equal(AgentActivitySource.TextOrTool, config.Current.AgentActivitySource);
+        config.Update(c => c with { AgentActivitySource = AgentActivitySource.TextOnly });
+        Assert.Equal(AgentActivitySource.TextOnly, NewConfig().Current.AgentActivitySource);
+    }
+
+    [Fact]
+    public void Update_UnknownAgentActivitySource_BecomesTextOrTool()
+    {
+        AppConfig config = NewConfig();
+        config.Update(c => c with { AgentActivitySource = (AgentActivitySource)99 });
+        Assert.Equal(AgentActivitySource.TextOrTool, config.Current.AgentActivitySource);
+    }
+
+    [Fact]
     public void Update_UnknownTextMode_BecomesAuto()
     {
         AppConfig config = NewConfig();

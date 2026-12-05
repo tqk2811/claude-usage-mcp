@@ -160,6 +160,19 @@
 
                     <ui:CardControl Margin="0,0,0,4">
                         <ui:CardControl.Icon>
+                            <ui:SymbolIcon Symbol="Chat24" />
+                        </ui:CardControl.Icon>
+                        <ui:CardControl.Header>
+                            <TextBlock Text="{loc:Tr AgentActivitySource}" FontSize="14" />
+                        </ui:CardControl.Header>
+                        <ComboBox x:Name="ActivitySourceBox" MinWidth="200" SelectionChanged="OnActivitySourceChanged">
+                            <ComboBoxItem Tag="TextOrTool" Content="{loc:Tr AgentActivitySourceTextOrTool}" />
+                            <ComboBoxItem Tag="TextOnly" Content="{loc:Tr AgentActivitySourceTextOnly}" />
+                        </ComboBox>
+                    </ui:CardControl>
+
+                    <ui:CardControl Margin="0,0,0,4">
+                        <ui:CardControl.Icon>
                             <ui:SymbolIcon Symbol="Color24" />
                         </ui:CardControl.Icon>
                         <ui:CardControl.Header>

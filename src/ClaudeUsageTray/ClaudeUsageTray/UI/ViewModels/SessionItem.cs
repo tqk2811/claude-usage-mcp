@@ -1,3 +1,4 @@
+using ClaudeUsageTray.Config.Enums;
 using ClaudeUsageTray.Localization;
 using ClaudeUsageTray.Tasks.Enums;
 using ClaudeUsageTray.Tasks.Models;
@@ -14,7 +15,7 @@ public sealed class SessionItem : ObservableObject
     private readonly DateTimeOffset _mainStateSince;
     private string _mainElapsed = "";
 
-    public SessionItem(ClaudeSession session, DateTimeOffset now, TimeZoneInfo zone)
+    public SessionItem(ClaudeSession session, DateTimeOffset now, TimeZoneInfo zone, AgentActivitySource activitySource = AgentActivitySource.TextOrTool)
     {
         Cwd = session.Cwd ?? "";
         // Named after the git root, not the current folder: a `cd` into a subfolder must not rename the session.
@@ -28,7 +29,7 @@ public sealed class SessionItem : ObservableObject
             : LocalizationManager.Instance[MainSessionStateText.ResourceKey(session.MainState)];
         _mainStateSince = session.MainStateSince;
         ContextText = TokenCountFormatter.FormatText(session.ContextTokens);
-        Tasks = session.Tasks.Select(x => new TaskItem(x, now)).ToList();
+        Tasks = session.Tasks.Select(x => new TaskItem(x, now, activitySource)).ToList();
         // Cron jobs are listed apart and never count as running work (no effect on MainText or colors).
         Crons = session.Crons.Select(x => new CronItem(x, now, zone)).ToList();
         Tick(now);

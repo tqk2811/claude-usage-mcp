@@ -140,6 +140,7 @@ public partial class SettingsWindow : FluentWindow
         TextOpacitySlider.Value = data.TaskMonitorTextOpacity;
         TextOpacityText.Text = data.TaskMonitorTextOpacity.ToString("P0");
         FontSizeSlider.Value = data.TaskMonitorFontSize;
+        ActivitySourceBox.SelectedItem = ActivitySourceBox.Items.Cast<ComboBoxItem>().First(x => (string)x.Tag == data.AgentActivitySource.ToString());
         FontSizeText.Text = data.TaskMonitorFontSize.ToString(CultureInfo.InvariantCulture);
         ShowBackgroundColor(data);
         ShowTextColor(data);
@@ -344,6 +345,14 @@ public partial class SettingsWindow : FluentWindow
             return;
         TrySave(c => c with { TaskMonitorBackgroundMode = mode });
         ShowBackgroundColor(_config.Current);
+    }
+
+    private void OnActivitySourceChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || !IsInitialized || ActivitySourceBox.SelectedItem is not ComboBoxItem { Tag: string tag }
+            || !Enum.TryParse(tag, out AgentActivitySource source) || source == _config.Current.AgentActivitySource)
+            return;
+        TrySave(c => c with { AgentActivitySource = source });
     }
 
     private void OnTextModeChanged(object sender, SelectionChangedEventArgs e)

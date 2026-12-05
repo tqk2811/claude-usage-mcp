@@ -97,6 +97,9 @@ public sealed record ConfigData
     /// <summary>Custom card color as <c>#RRGGBB</c>; kept while the mode is <see cref="TaskMonitorBackgroundMode.Theme"/> so switching back finds it again.</summary>
     public string TaskMonitorBackgroundColor { get; set; } = DefaultTaskMonitorBackgroundColor;
 
+    /// <summary>What the task monitor shows as the latest activity of a subagent.</summary>
+    public AgentActivitySource AgentActivitySource { get; set; } = AgentActivitySource.TextOrTool;
+
     /// <summary>Where the task monitor text color comes from.</summary>
     public TaskMonitorTextMode TaskMonitorTextMode { get; set; } = TaskMonitorTextMode.Auto;
 

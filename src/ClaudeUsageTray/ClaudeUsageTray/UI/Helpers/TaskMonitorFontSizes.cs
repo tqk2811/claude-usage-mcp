@@ -6,7 +6,7 @@ namespace ClaudeUsageTray.UI.Helpers;
 public static class TaskMonitorFontSizes
 {
     private const double SmallRatio = 11.0 / ConfigData.DefaultTaskMonitorFontSize;
-    private const double KindColumnRatio = 62.0 / ConfigData.DefaultTaskMonitorFontSize;
+    private const double KindColumnRatio = 72.0 / ConfigData.DefaultTaskMonitorFontSize;
 
     /// <summary>The base size within the allowed range; the default when not a number.</summary>
     public static double Base(double size) => double.IsFinite(size)

@@ -157,6 +157,8 @@ public sealed class TaskMonitorController : IDisposable
                 config.TaskMonitorTextMode == TaskMonitorTextMode.Custom ? config.TaskMonitorTextColor : null);
                 _window?.ApplyAutoHeight(config.TaskMonitorAutoHeight);
                 _window?.ApplyFontSize(config.TaskMonitorFontSize);
+                if (_viewModel is not null)
+                    _viewModel.ActivitySource = config.AgentActivitySource;
                 UpdateVisibility();
             }
             ShowHookError();
@@ -190,7 +192,7 @@ public sealed class TaskMonitorController : IDisposable
 
     private void ShowWindow(ConfigData config)
     {
-        _viewModel = new TaskMonitorViewModel(_registry, _time);
+        _viewModel = new TaskMonitorViewModel(_registry, _time, config.AgentActivitySource);
         _window = new TaskMonitorWindow(_viewModel, config.Theme, config.TaskMonitorLeft, config.TaskMonitorTop,
             config.TaskMonitorWidth, config.TaskMonitorHeight, config.TaskMonitorBackgroundOpacity, config.TaskMonitorTextOpacity, config.TaskMonitorClickThrough, config.TaskMonitorBackgroundMode == TaskMonitorBackgroundMode.Custom ? config.TaskMonitorBackgroundColor : null,
                 config.TaskMonitorTextMode == TaskMonitorTextMode.Custom ? config.TaskMonitorTextColor : null, config.TaskMonitorAutoHeight);

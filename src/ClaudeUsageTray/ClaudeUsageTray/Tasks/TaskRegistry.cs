@@ -140,6 +140,30 @@ public sealed class TaskRegistry
             Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>
+    /// Sets the latest activity of a running task (a subagent), read from its own transcript; <paramref name="text"/>,
+    /// the latest text block, is kept unchanged when <c>null</c> (a tool call).
+    /// </summary>
+    public void SetTaskLastActivity(string sessionId, string taskId, string activity, string? text = null)
+    {
+        bool changed = false;
+        lock (_lock)
+        {
+            if (_sessions.TryGetValue(sessionId, out SessionState? session))
+            {
+                int index = session.Tasks.FindIndex(x => x.Id == taskId);
+                RunningTask? task = index >= 0 ? session.Tasks[index] : null;
+                if (task is not null && (task.LastActivity != activity || (text is not null && task.LastText != text)))
+                {
+                    session.Tasks[index] = task with { LastActivity = activity, LastText = text ?? task.LastText };
+                    changed = true;
+                }
+            }
+        }
+        if (changed)
+            Changed?.Invoke(this, EventArgs.Empty);
+    }
+
     /// <summary>Marks activity seen outside hooks (transcript written at <paramref name="at"/>).</summary>
     public void Touch(string sessionId, DateTimeOffset at)
     {

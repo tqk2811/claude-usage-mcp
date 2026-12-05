@@ -18,4 +18,10 @@ public sealed record RunningTask
 
     /// <summary>Context window size of a subagent (usage of the last assistant message in its own transcript); <c>null</c> while unknown or for other kinds.</summary>
     public long? ContextTokens { get; init; }
+
+    /// <summary>Latest activity of a subagent (last text or tool call in its own transcript); <c>null</c> while unknown or for other kinds.</summary>
+    public string? LastActivity { get; init; }
+
+    /// <summary>First line of the most recent text block of a subagent, ignoring tool calls; <c>null</c> while unknown or for other kinds.</summary>
+    public string? LastText { get; init; }
 }

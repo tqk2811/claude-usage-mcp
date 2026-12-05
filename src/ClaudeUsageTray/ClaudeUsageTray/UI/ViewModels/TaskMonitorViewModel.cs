@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using ClaudeUsageTray.Config.Enums;
 using ClaudeUsageTray.Tasks;
 using ClaudeUsageTray.Tasks.Models;
 
@@ -14,11 +15,13 @@ public sealed class TaskMonitorViewModel : ObservableObject
     private readonly TimeProvider _time;
     private bool _isEmpty = true;
     private string? _errorText;
+    private AgentActivitySource _activitySource;
 
-    public TaskMonitorViewModel(TaskRegistry registry, TimeProvider time)
+    public TaskMonitorViewModel(TaskRegistry registry, TimeProvider time, AgentActivitySource activitySource = AgentActivitySource.TextOrTool)
     {
         _registry = registry;
         _time = time;
+        _activitySource = activitySource;
         Reload();
     }
 
@@ -43,6 +46,17 @@ public sealed class TaskMonitorViewModel : ObservableObject
 
     public bool HasError => !string.IsNullOrEmpty(_errorText);
 
+    /// <summary>What agent rows show as their latest activity; a change rebuilds the list.</summary>
+    public AgentActivitySource ActivitySource
+    {
+        get => _activitySource;
+        set
+        {
+            if (SetField(ref _activitySource, value))
+                Reload();
+        }
+    }
+
     /// <summary>Rebuilds the list from the registry (a handful of rows: no diffing needed).</summary>
     public void Reload()
     {
@@ -50,7 +64,7 @@ public sealed class TaskMonitorViewModel : ObservableObject
         IReadOnlyList<ClaudeSession> sessions = _registry.GetSnapshot();
         Sessions.Clear();
         foreach (ClaudeSession session in sessions)
-            Sessions.Add(new SessionItem(session, now, _time.LocalTimeZone));
+            Sessions.Add(new SessionItem(session, now, _time.LocalTimeZone, _activitySource));
         IsEmpty = Sessions.Count == 0;
     }
 

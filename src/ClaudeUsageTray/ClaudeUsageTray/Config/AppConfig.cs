@@ -109,6 +109,7 @@ public sealed class AppConfig
         TaskMonitorBackgroundColor = ClaudeUsageTray.UI.Helpers.TaskMonitorColors.Normalize(data.TaskMonitorBackgroundColor) ?? ConfigData.DefaultTaskMonitorBackgroundColor,
         TaskMonitorTextMode = Enum.IsDefined(data.TaskMonitorTextMode) ? data.TaskMonitorTextMode : TaskMonitorTextMode.Auto,
         TaskMonitorTextColor = ClaudeUsageTray.UI.Helpers.TaskMonitorColors.Normalize(data.TaskMonitorTextColor) ?? ConfigData.DefaultTaskMonitorTextColor,
+        AgentActivitySource = Enum.IsDefined(data.AgentActivitySource) ? data.AgentActivitySource : AgentActivitySource.TextOrTool,
         LegacyTaskMonitorOpacity = null,
     };
 

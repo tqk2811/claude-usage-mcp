@@ -196,6 +196,8 @@ public sealed partial class TranscriptWatcher : IDisposable
         {
             if (ParseContextTokens(line, sidechain: true) is long tokens)
                 _registry.SetTaskContextTokens(sessionId, agentId, tokens);
+            if (ParseAgentActivity(line) is { Activity: { } activity } parsed)
+                _registry.SetTaskLastActivity(sessionId, agentId, activity, parsed.Text);
         });
     }
 
@@ -252,6 +254,103 @@ public sealed partial class TranscriptWatcher : IDisposable
         static long Count(JsonObject usage, string name)
             => usage[name] is JsonValue value && value.TryGetValue(out long count) && count > 0 ? count : 0;
     }
+
+    /// <summary>Longest activity text kept; longer texts end with an ellipsis.</summary>
+    public const int MaxActivityLength = 200;
+
+    /// <summary>
+    /// Latest activity of a subagent from one <c>assistant</c> line of its transcript (<c>isSidechain</c> true): the last
+    /// content block that is not <c>thinking</c>. A <c>text</c> block gives its first non-empty line; a <c>tool_use</c>
+    /// block a short description (<see cref="DescribeToolUse"/>). <c>null</c> for any other line or nothing to show.
+    /// </summary>
+    public static string? ParseLastActivity(string line) => ParseAgentActivity(line)?.Activity;
+
+    /// <summary>First line of the last <c>text</c> block of a subagent <c>assistant</c> line, tool calls ignored; <c>null</c> when it has none.</summary>
+    public static string? ParseLastText(string line) => ParseAgentActivity(line)?.Text;
+
+    /// <summary>What one subagent transcript line says: <see cref="ParseLastActivity"/> and <see cref="ParseLastText"/> from a single parse.</summary>
+    public readonly record struct AgentActivity(string? Activity, string? Text);
+
+    /// <summary>Both activity values of one subagent <c>assistant</c> line; <c>null</c> for any other line.</summary>
+    public static AgentActivity? ParseAgentActivity(string line)
+    {
+        if (!line.Contains("\"assistant\"", StringComparison.Ordinal) || !line.Contains("\"content\"", StringComparison.Ordinal))
+            return null;
+        JsonObject? root;
+        try
+        {
+            root = JsonNode.Parse(line) as JsonObject;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+        if (root is null || root.GetString("type") != "assistant" || !root.GetBool("isSidechain")
+            || (root["message"] as JsonObject)?["content"] is not JsonArray content)
+            return null;
+        string? activity = null;
+        string? text = null;
+        bool activityFound = false;
+        for (int i = content.Count - 1; i >= 0 && text is null; i--)
+        {
+            if (content[i] is not JsonObject block)
+                continue;
+            switch (block.GetString("type"))
+            {
+                case "text":
+                    string? line0 = Cap(FirstLine(block.GetString("text")));
+                    text = line0;
+                    if (!activityFound)
+                    {
+                        activity = line0;
+                        activityFound = true;
+                    }
+                    break;
+                case "tool_use" when !activityFound:
+                    activity = Cap(DescribeToolUse(block.GetString("name"), block["input"] as JsonObject));
+                    activityFound = true;
+                    break;
+            }
+        }
+        return new AgentActivity(activity, text);
+    }
+
+    /// <summary>Short description of a tool call: the command for shells, file name for file tools, pattern for searches.</summary>
+    private static string? DescribeToolUse(string? name, JsonObject? input)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return null;
+        string? description = FirstLine(input.GetString("description"));
+        switch (name)
+        {
+            case "Bash" or "PowerShell":
+                return description ?? FirstLine(input.GetString("command")) ?? name;
+            case "Read" or "Edit" or "Write" or "NotebookEdit":
+                string? path = input.GetString("file_path") ?? input.GetString("notebook_path");
+                string file = string.IsNullOrWhiteSpace(path) ? "" : Path.GetFileName(path.Replace('\\', '/').TrimEnd('/'));
+                return file.Length > 0 ? $"{name} {file}" : name;
+            case "Grep" or "Glob":
+                return FirstLine(input.GetString("pattern")) is { } pattern ? $"{name} {pattern}" : name;
+            default:
+                return description is null ? name : $"{name}: {description}";
+        }
+    }
+
+    private static string? FirstLine(string? text)
+    {
+        if (text is null)
+            return null;
+        foreach (string part in text.Split('\n'))
+        {
+            string trimmed = part.Trim();
+            if (trimmed.Length > 0)
+                return trimmed;
+        }
+        return null;
+    }
+
+    private static string? Cap(string? text)
+        => text is null || text.Length <= MaxActivityLength ? text : text[..(MaxActivityLength - 1)].TrimEnd() + "\u2026";
 
     /// <summary>What a main-conversation transcript line says about the main turn.</summary>
     public enum MainLineKind
