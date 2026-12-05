@@ -1,7 +1,12 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Globalization;
 using ClaudeUsageTray.Helpers;
+using ClaudeUsageTray.Tasks;
+using ClaudeUsageTray.Tasks.Enums;
+using ClaudeUsageTray.Tasks.Models;
+using ClaudeUsageTray.UI.Helpers;
 using ClaudeUsageTray.Usage;
 using ClaudeUsageTray.Usage.Models;
 
@@ -20,10 +25,18 @@ public sealed class McpRequestHandler
     private static readonly JsonSerializerOptions _indented = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, WriteIndented = true };
 
     private readonly UsageProvider _usage;
+    private readonly TaskRegistry? _tasks;
+    private readonly Func<bool> _isTaskMonitorEnabled;
+    private readonly TimeProvider _time;
 
-    public McpRequestHandler(UsageProvider usage)
+    /// <param name="tasks">Source of <c>get_tasks</c>; <c>null</c> hides the tool.</param>
+    /// <param name="isTaskMonitorEnabled">Whether the Task monitor is on; <c>get_tasks</c> is hidden and refused while off. Default: always on.</param>
+    public McpRequestHandler(UsageProvider usage, TaskRegistry? tasks = null, Func<bool>? isTaskMonitorEnabled = null, TimeProvider? time = null)
     {
         _usage = usage;
+        _tasks = tasks;
+        _isTaskMonitorEnabled = isTaskMonitorEnabled ?? (() => true);
+        _time = time ?? TimeProvider.System;
     }
 
     /// <summary>The response to a body that is not valid JSON.</summary>
@@ -76,7 +89,7 @@ public sealed class McpRequestHandler
             case "ping":
                 return new JsonObject();
             case "tools/list":
-                return new JsonObject { ["tools"] = new JsonArray(BuildTool()) };
+                return new JsonObject { ["tools"] = BuildToolList() };
             case "tools/call":
                 string? name = parameters?["name"] is JsonValue n && n.GetValueKind() == JsonValueKind.String ? n.GetValue<string>() : null;
                 return await CallToolAsync(name, parameters?["arguments"] as JsonObject);
@@ -89,6 +102,8 @@ public sealed class McpRequestHandler
 
     private async Task<JsonNode> CallToolAsync(string? name, JsonObject? args)
     {
+        if (name == "get_tasks" && _tasks is not null)
+            return CallGetTasks(args);
         if (name != "get_usage")
             throw new JsonRpcException(-32602, $"Unknown tool: {name ?? "undefined"}");
         try
@@ -117,6 +132,164 @@ public sealed class McpRequestHandler
                 ["isError"] = true,
             };
         }
+    }
+
+    private JsonArray BuildToolList()
+    {
+        JsonArray list = new(BuildTool());
+        if (_tasks is not null && _isTaskMonitorEnabled())
+            list.Add(BuildTasksTool());
+        return list;
+    }
+
+    private static JsonObject BuildTasksTool() => new()
+    {
+        ["name"] = "get_tasks",
+        ["description"] = "Get the running subagents and background tasks of open Claude Code sessions, with context tokens and elapsed time. Requires the tray Task monitor to be on.",
+        ["inputSchema"] = new JsonObject
+        {
+            ["type"] = "object",
+            ["properties"] = new JsonObject
+            {
+                ["cwd"] = new JsonObject { ["type"] = "string", ["description"] = "Only sessions whose working directory equals this (case-insensitive)." },
+                ["session_id"] = new JsonObject { ["type"] = "string", ["description"] = "Only the session with this id." },
+                ["include_crons"] = new JsonObject { ["type"] = "boolean", ["description"] = "Also list the cron jobs of each session (default false)." },
+            },
+        },
+    };
+
+    private static JsonObject ErrorResult(string message) => new()
+    {
+        ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = message }),
+        ["isError"] = true,
+    };
+
+    private static string? GetString(JsonObject? obj, string name)
+        => obj?[name] is JsonValue v && v.GetValueKind() == JsonValueKind.String ? v.GetValue<string>() : null;
+
+    private static string NormalizePath(string path)
+    {
+        string p = path.Trim().Replace('\\', '/');
+        while (p.Length > 1 && p.EndsWith('/'))
+            p = p[..^1];
+        return p;
+    }
+
+    private static string Iso(DateTimeOffset t) => t.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+
+    private static long Seconds(TimeSpan span) => (long)Math.Max(0, Math.Floor(span.TotalSeconds));
+
+    private JsonNode CallGetTasks(JsonObject? args)
+    {
+        if (!_isTaskMonitorEnabled())
+            return ErrorResult("Task monitor is off: turn it on in the tray menu (Task monitor) or Settings.");
+        try
+        {
+            string? cwd = GetString(args, "cwd");
+            string? cwdKey = string.IsNullOrWhiteSpace(cwd) ? null : NormalizePath(cwd);
+            string? sessionId = GetString(args, "session_id");
+            bool includeCrons = args.GetBool("include_crons");
+            DateTimeOffset now = _time.GetUtcNow();
+
+            List<ClaudeSession> sessions = _tasks!.GetSnapshot()
+                .Where(x => cwdKey is null || (x.Cwd is not null && string.Equals(NormalizePath(x.Cwd), cwdKey, StringComparison.OrdinalIgnoreCase)))
+                .Where(x => string.IsNullOrEmpty(sessionId) || x.SessionId == sessionId)
+                .ToList();
+
+            JsonArray sessionsJson = new();
+            foreach (ClaudeSession s in sessions)
+            {
+                JsonArray tasksJson = new();
+                foreach (RunningTask t in s.Tasks)
+                {
+                    tasksJson.Add(new JsonObject
+                    {
+                        ["id"] = t.Id,
+                        ["kind"] = t.Kind.ToString().ToLowerInvariant(),
+                        ["description"] = t.Description,
+                        ["model"] = t.Model,
+                        ["started_at"] = Iso(t.StartedAt),
+                        ["elapsed_seconds"] = Seconds(now - t.StartedAt),
+                        ["context_tokens"] = t.ContextTokens,
+                        ["last_activity"] = t.LastActivity,
+                        ["last_text"] = t.LastText,
+                    });
+                }
+                JsonObject sessionJson = new()
+                {
+                    ["session_id"] = s.SessionId,
+                    ["cwd"] = s.Cwd,
+                    ["main_state"] = s.MainState.ToString().ToLowerInvariant(),
+                    ["main_state_since"] = s.MainState == MainSessionState.Unknown ? null : Iso(s.MainStateSince),
+                    ["main_state_seconds"] = s.MainState == MainSessionState.Unknown ? null : Seconds(now - s.MainStateSince),
+                    ["context_tokens"] = s.ContextTokens,
+                    ["last_activity"] = Iso(s.LastActivity),
+                    ["tasks"] = tasksJson,
+                };
+                if (includeCrons)
+                {
+                    JsonArray cronsJson = new();
+                    foreach (CronJob c in s.Crons)
+                    {
+                        cronsJson.Add(new JsonObject
+                        {
+                            ["id"] = c.Id,
+                            ["schedule"] = c.Schedule,
+                            ["prompt"] = c.Prompt,
+                            ["recurring"] = c.IsRecurring,
+                            ["next_fire_at"] = Iso(c.NextFireAt),
+                        });
+                    }
+                    sessionJson["crons"] = cronsJson;
+                }
+                sessionsJson.Add(sessionJson);
+            }
+
+            int agents = sessions.Sum(s => s.Tasks.Count(t => t.Kind == TaskKind.Subagent));
+            int total = sessions.Sum(s => s.Tasks.Count);
+            JsonObject payload = new()
+            {
+                ["running_agents"] = agents,
+                ["running_tasks"] = total,
+                ["sessions"] = sessionsJson,
+            };
+
+            string json = payload.ToJsonString(_indented).Replace("\r\n", "\n");
+            string text = BuildTasksText(sessions, agents, total, now) + "\n\n" + json;
+            return new JsonObject
+            {
+                ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = text }),
+                ["structuredContent"] = payload,
+            };
+        }
+        catch (Exception ex)
+        {
+            return ErrorResult($"Error: {ex.Message}");
+        }
+    }
+
+    private static string BuildTasksText(List<ClaudeSession> sessions, int agents, int total, DateTimeOffset now)
+    {
+        System.Text.StringBuilder sb = new();
+        sb.Append(CultureInfo.InvariantCulture, $"{agents} {(agents == 1 ? "agent" : "agents")} running ({total} {(total == 1 ? "task" : "tasks")}) in {sessions.Count} {(sessions.Count == 1 ? "session" : "sessions")}");
+        if (sessions.Count == 0)
+            sb.Append("\nNo sessions seen. The Task monitor must be enabled (hooks installed) for data to appear.");
+        foreach (ClaudeSession s in sessions)
+        {
+            foreach (RunningTask t in s.Tasks)
+            {
+                List<string> parts = [t.Description];
+                string model = ModelNameFormatter.Short(t.Model);
+                if (model.Length > 0)
+                    parts.Add(model);
+                parts.Add(ElapsedFormatter.Format(now - t.StartedAt));
+                if (t.ContextTokens is long tokens)
+                    parts.Add(TokenCountFormatter.Format(tokens) + " ctx");
+                string label = t.Kind == TaskKind.Subagent ? "agent" : t.Kind.ToString().ToLowerInvariant();
+                sb.Append("\n- [").Append(label).Append("] ").Append(string.Join(" \u00b7 ", parts));
+            }
+        }
+        return sb.ToString();
     }
 
     private static JsonObject BuildTool() => new()
