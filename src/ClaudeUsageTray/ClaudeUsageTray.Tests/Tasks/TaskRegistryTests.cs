@@ -426,4 +426,28 @@ public class TaskRegistryTests
         Assert.Equal(1, _registry.RemoveIdleSessions(_time.GetUtcNow() - TimeSpan.FromMinutes(30)));
         Assert.Empty(_registry.GetSnapshot());
     }
+
+    private static HookEvent Prompt(string session, string? cwd) => new()
+    {
+        Kind = HookEventKind.PromptSubmitted,
+        SessionId = session,
+        Cwd = cwd,
+    };
+
+    [Fact]
+    public void Cwd_FirstHookKept_LaterHooksDoNotOverwrite()
+    {
+        _registry.Apply(Prompt("s", @"D:\a"));
+        _registry.Apply(Prompt("s", @"D:\a\.claude\memory"));
+        Assert.Equal(@"D:\a", _registry.GetSnapshot().Single().Cwd);
+    }
+
+    [Fact]
+    public void SetLaunchCwd_ReplacesHookCwd_AndLaterHooksDoNotOverwrite()
+    {
+        _registry.Apply(Prompt("s", @"D:\elsewhere"));
+        _registry.SetLaunchCwd("s", @"D:\launch");
+        _registry.Apply(Prompt("s", @"D:\other"));
+        Assert.Equal(@"D:\launch", _registry.GetSnapshot().Single().Cwd);
+    }
 }

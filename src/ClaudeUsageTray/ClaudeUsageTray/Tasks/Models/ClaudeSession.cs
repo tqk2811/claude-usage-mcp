@@ -7,6 +7,7 @@ public sealed record ClaudeSession
 {
     public required string SessionId { get; init; }
 
+    /// <summary>Folder the session was started in (first <c>cwd</c> of its transcript; first hook cwd until that is read), not where it <c>cd</c>ed since.</summary>
     public string? Cwd { get; init; }
 
     public string? TranscriptPath { get; init; }

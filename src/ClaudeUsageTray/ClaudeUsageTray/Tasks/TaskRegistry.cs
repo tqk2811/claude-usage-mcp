@@ -48,6 +48,26 @@ public sealed class TaskRegistry
             Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>
+    /// The folder the session was started in, read from its transcript: becomes <see cref="ClaudeSession.Cwd"/> and
+    /// is never overwritten by a hook again.
+    /// </summary>
+    public void SetLaunchCwd(string sessionId, string cwd)
+    {
+        bool changed = false;
+        lock (_lock)
+        {
+            if (!string.IsNullOrEmpty(cwd) && _sessions.TryGetValue(sessionId, out SessionState? session) && !session.LaunchCwdKnown)
+            {
+                session.LaunchCwdKnown = true;
+                changed = session.Cwd != cwd;
+                session.Cwd = cwd;
+            }
+        }
+        if (changed)
+            Changed?.Invoke(this, EventArgs.Empty);
+    }
+
     /// <summary>A transcript said the task ended (completed, failed or killed).</summary>
     public void CompleteTask(string sessionId, string taskId)
     {
@@ -235,7 +255,8 @@ public sealed class TaskRegistry
             changed = true;
         }
         session.LastActivity = now;
-        if (!string.IsNullOrEmpty(e.Cwd) && e.Cwd != session.Cwd)
+        // Only the first hook cwd is kept (a later `cd` must not move the session); SetLaunchCwd replaces it for good.
+        if (!string.IsNullOrEmpty(e.Cwd) && string.IsNullOrEmpty(session.Cwd))
         {
             session.Cwd = e.Cwd;
             changed = true;
@@ -336,6 +357,9 @@ public sealed class TaskRegistry
         public long CreatedOrder { get; } = createdOrder;
 
         public string? Cwd { get; set; }
+
+        /// <summary><see cref="Cwd"/> is the launch folder from the transcript, not a hook guess.</summary>
+        public bool LaunchCwdKnown { get; set; }
 
         public string? TranscriptPath { get; set; }
 

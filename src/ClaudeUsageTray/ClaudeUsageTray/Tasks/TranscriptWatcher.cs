@@ -48,6 +48,8 @@ public sealed partial class TranscriptWatcher : IDisposable
     private readonly TimeSpan _idleTimeout;
     private readonly object _pollLock = new();
     private readonly Dictionary<string, FileState> _files = new(StringComparer.Ordinal);
+    /// <summary>Sessions whose launch folder was handed to the registry (or cannot be found).</summary>
+    private readonly HashSet<string> _launchResolved = new(StringComparer.Ordinal);
     private ITimer? _timer;
     /// <summary>Set by <see cref="Stop"/>: a pass already queued on the timer must not touch the cleared state.</summary>
     private volatile bool _stopped;
@@ -75,7 +77,10 @@ public sealed partial class TranscriptWatcher : IDisposable
         _timer?.Dispose();
         _timer = null;
         lock (_pollLock)
+        {
             _files.Clear();
+            _launchResolved.Clear();
+        }
     }
 
     public void Dispose() => Stop();
@@ -100,6 +105,7 @@ public sealed partial class TranscriptWatcher : IDisposable
             }
             foreach (string gone in _files.Keys.Except(keys).ToList())
                 _files.Remove(gone);
+            _launchResolved.RemoveWhere(x => !keys.Contains(x));
             foreach (ClaudeSession session in sessions)
             {
                 if (_stopped)
@@ -108,6 +114,7 @@ public sealed partial class TranscriptWatcher : IDisposable
                     continue;
                 try
                 {
+                    ResolveLaunchCwd(session.SessionId, session.TranscriptPath);
                     PollFile(session.SessionId, session.TranscriptPath);
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -174,6 +181,57 @@ public sealed partial class TranscriptWatcher : IDisposable
             || agentId.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || agentId.Contains("..", StringComparison.Ordinal))
             return null;
         return Path.Combine(dir, name, "subagents", $"agent-{agentId}.jsonl");
+    }
+
+    /// <summary>Most lines of a transcript head scanned for a <c>cwd</c>.</summary>
+    private const int MaxLaunchCwdLines = 200;
+
+    /// <summary>
+    /// <c>cwd</c> of the first transcript line that has one: the folder the session was started in. Reads from the
+    /// start and stops at the first match. <paramref name="final"/> is false when the file is missing or has fewer than
+    /// <see cref="MaxLaunchCwdLines"/> lines and none has a <c>cwd</c> yet (still being written): ask again later.
+    /// </summary>
+    public static string? ReadLaunchCwd(string path, out bool final)
+    {
+        final = false;
+        FileInfo info = new(path);
+        if (!info.Exists)
+            return null;
+        using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using StreamReader reader = new(stream, Encoding.UTF8);
+        for (int i = 0; i < MaxLaunchCwdLines; i++)
+        {
+            string? line = reader.ReadLine();
+            if (line is null)
+                return null;
+            if (!line.Contains("\"cwd\"", StringComparison.Ordinal))
+                continue;
+            try
+            {
+                if ((JsonNode.Parse(line) as JsonObject).GetString("cwd") is { Length: > 0 } cwd)
+                {
+                    final = true;
+                    return cwd;
+                }
+            }
+            catch (JsonException)
+            {
+                // Last line still being written.
+            }
+        }
+        final = true;
+        return null;
+    }
+
+    private void ResolveLaunchCwd(string sessionId, string path)
+    {
+        if (_launchResolved.Contains(sessionId))
+            return;
+        string? cwd = ReadLaunchCwd(path, out bool final);
+        if (cwd is not null)
+            _registry.SetLaunchCwd(sessionId, cwd);
+        if (final)
+            _launchResolved.Add(sessionId);
     }
 
     private static string AgentKey(string sessionId, string agentId) => sessionId + "/" + agentId;

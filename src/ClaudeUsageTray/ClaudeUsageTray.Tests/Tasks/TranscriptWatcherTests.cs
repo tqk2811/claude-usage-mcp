@@ -374,4 +374,37 @@ public sealed class TranscriptWatcherTests : IDisposable
     [InlineData("../x")]
     [InlineData("a/b")]
     public void AgentTranscriptPath_RejectsUnsafeIds(string id) => Assert.Null(TranscriptWatcher.AgentTranscriptPath("C:/p/s.jsonl", id));
+
+    [Fact]
+    public void Poll_SetsLaunchCwdFromFirstTranscriptCwd_NotLaterOnes()
+    {
+        File.WriteAllText(_transcript, """{"type":"queue-operation"}""" + "\n"
+            + """{"type":"user","cwd":"D:\\IT\\Libraries"}""" + "\n"
+            + """{"type":"user","cwd":"D:\\IT\\Libraries\\sub"}""" + "\n");
+        StartTask("t1");
+        _registry.Apply(new HookEvent { Kind = HookEventKind.PromptSubmitted, SessionId = "s", Cwd = @"D:\hook" });
+        _watcher.Poll();
+        Assert.Equal(@"D:\IT\Libraries", _registry.GetSnapshot().Single().Cwd);
+        _registry.Apply(new HookEvent { Kind = HookEventKind.PromptSubmitted, SessionId = "s", Cwd = @"D:\moved" });
+        Assert.Equal(@"D:\IT\Libraries", _registry.GetSnapshot().Single().Cwd);
+    }
+
+    [Fact]
+    public void Poll_TranscriptWithoutCwd_KeepsFirstHookCwd_AndRetriesWhenCwdAppears()
+    {
+        StartTask("t1");
+        _registry.Apply(new HookEvent { Kind = HookEventKind.PromptSubmitted, SessionId = "s", Cwd = @"D:\hook" });
+        _watcher.Poll();
+        Assert.Equal(@"D:\hook", _registry.GetSnapshot().Single().Cwd);
+        Append("""{"type":"user","cwd":"D:\\launch"}""" + "\n");
+        _watcher.Poll();
+        Assert.Equal(@"D:\launch", _registry.GetSnapshot().Single().Cwd);
+    }
+
+    [Fact]
+    public void ReadLaunchCwd_MissingFile_IsNotFinal()
+    {
+        Assert.Null(TranscriptWatcher.ReadLaunchCwd(Path.Combine(_dir, "none.jsonl"), out bool final));
+        Assert.False(final);
+    }
 }

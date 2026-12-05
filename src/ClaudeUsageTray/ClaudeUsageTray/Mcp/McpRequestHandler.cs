@@ -152,7 +152,7 @@ public sealed class McpRequestHandler
             ["type"] = "object",
             ["properties"] = new JsonObject
             {
-                ["cwd"] = new JsonObject { ["type"] = "string", ["description"] = "Only sessions whose working directory equals this (case-insensitive)." },
+                ["cwd"] = new JsonObject { ["type"] = "string", ["description"] = "Only sessions started in this folder (case-insensitive)." },
                 ["session_id"] = new JsonObject { ["type"] = "string", ["description"] = "Only the session with this id." },
                 ["include_crons"] = new JsonObject { ["type"] = "boolean", ["description"] = "Also list the cron jobs of each session (default false)." },
             },
