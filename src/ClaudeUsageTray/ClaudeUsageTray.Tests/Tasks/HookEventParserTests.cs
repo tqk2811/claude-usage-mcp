@@ -240,7 +240,8 @@ public class HookEventParserTests
               {"id":"c3","cron":"0 * * * *","recurring":false,"nextFireAt":1798748220000}]}}
             """)!;
         Assert.Equal(HookEventKind.CronsListed, e.Kind);
-        Assert.Equal(["a1", "c3"], e.CronJobs!.Select(x => x.Id));
+        Assert.NotNull(e.CronJobs);
+        Assert.Equal(["a1", "c3"], e.CronJobs.Select(x => x.Id));
         Assert.Equal("daily", e.CronJobs[0].Schedule);
         Assert.Null(e.CronJobs[0].Recurring);
         Assert.Equal("0 * * * *", e.CronJobs[1].Schedule);
