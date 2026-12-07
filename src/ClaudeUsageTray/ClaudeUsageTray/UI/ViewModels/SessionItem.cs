@@ -28,10 +28,8 @@ public sealed class SessionItem : ObservableObject
             ? LocalizationManager.Instance["TaskMonitorMainPaused"]
             : LocalizationManager.Instance[MainSessionStateText.ResourceKey(session.MainState)];
         _mainStateSince = session.MainStateSince;
-        // Only a running main session shows what it is doing; later states would show a stale line.
-        MainActivity = session.MainState == MainSessionState.Running
-            ? AgentActivityText.Select(session.MainActivity, session.MainActivityText, activitySource)
-            : null;
+        // Shown in every state: after Stop it is the last thing the main session did (user's choice).
+        MainActivity = AgentActivityText.Select(session.MainActivity, session.MainActivityText, activitySource);
         ContextText = TokenCountFormatter.FormatText(session.ContextTokens);
         Tasks = session.Tasks.Select(x => new TaskItem(x, now, activitySource)).ToList();
         // Cron jobs are listed apart and never count as running work (no effect on MainText or colors).

@@ -81,11 +81,11 @@ public class TaskMonitorTextTests
     }
 
     [Theory]
-    [InlineData(MainSessionState.Running, true)]
-    [InlineData(MainSessionState.Waiting, false)]
-    [InlineData(MainSessionState.AwaitingUser, false)]
-    [InlineData(MainSessionState.Unknown, false)]
-    public void SessionItem_ShowsMainActivityOnlyWhileRunning(MainSessionState state, bool shown)
+    [InlineData(MainSessionState.Running)]
+    [InlineData(MainSessionState.Waiting)]
+    [InlineData(MainSessionState.AwaitingUser)]
+    [InlineData(MainSessionState.Unknown)]
+    public void SessionItem_ShowsMainActivityInEveryState(MainSessionState state)
     {
         ClaudeSession session = new()
         {
@@ -93,10 +93,10 @@ public class TaskMonitorTextTests
             MainActivity = "Read A.cs", MainActivityText = "Looking at A",
         };
         SessionItem item = new(session, DateTimeOffset.UnixEpoch, TimeZoneInfo.Utc);
-        Assert.Equal(shown, item.HasMainActivity);
-        Assert.Equal(shown ? "Read A.cs" : null, item.MainActivity);
+        Assert.True(item.HasMainActivity);
+        Assert.Equal("Read A.cs", item.MainActivity);
         SessionItem textOnly = new(session, DateTimeOffset.UnixEpoch, TimeZoneInfo.Utc, AgentActivitySource.TextOnly);
-        Assert.Equal(shown ? "Looking at A" : null, textOnly.MainActivity);
+        Assert.Equal("Looking at A", textOnly.MainActivity);
     }
 
     [Theory]

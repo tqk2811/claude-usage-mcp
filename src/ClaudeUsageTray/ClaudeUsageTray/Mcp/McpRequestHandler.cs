@@ -224,7 +224,7 @@ public sealed class McpRequestHandler
                     ["main_state_since"] = s.MainState == MainSessionState.Unknown ? null : Iso(s.MainStateSince),
                     ["main_state_seconds"] = s.MainState == MainSessionState.Unknown ? null : Seconds(now - s.MainStateSince),
                     ["context_tokens"] = s.ContextTokens,
-                    ["main_activity"] = s.MainState == MainSessionState.Running ? s.MainActivity : null,
+                    ["main_activity"] = s.MainActivity,
                     ["last_activity"] = Iso(s.LastActivity),
                     ["tasks"] = tasksJson,
                 };
