@@ -205,6 +205,26 @@ public sealed class TaskRegistry
             Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>Stores the session title read from its transcript; <see cref="TitleKind.Custom"/> wins over <see cref="TitleKind.Ai"/>.</summary>
+    public void SetTitle(string sessionId, TitleKind kind, string title)
+    {
+        bool changed = false;
+        lock (_lock)
+        {
+            if (!string.IsNullOrWhiteSpace(title) && _sessions.TryGetValue(sessionId, out SessionState? session))
+            {
+                string? before = session.CustomTitle ?? session.AiTitle;
+                if (kind == TitleKind.Custom)
+                    session.CustomTitle = title;
+                else
+                    session.AiTitle = title;
+                changed = before != (session.CustomTitle ?? session.AiTitle);
+            }
+        }
+        if (changed)
+            Changed?.Invoke(this, EventArgs.Empty);
+    }
+
     /// <summary>Marks activity seen outside hooks (transcript written at <paramref name="at"/>).</summary>
     public void Touch(string sessionId, DateTimeOffset at)
     {
@@ -387,6 +407,11 @@ public sealed class TaskRegistry
 
         public string? TranscriptPath { get; set; }
 
+        /// <summary>Latest <c>custom-title</c> (user rename); shown in preference to <see cref="AiTitle"/>.</summary>
+        public string? CustomTitle { get; set; }
+
+        public string? AiTitle { get; set; }
+
         public DateTimeOffset LastActivity { get; set; }
 
         public List<RunningTask> Tasks { get; } = [];
@@ -475,6 +500,7 @@ public sealed class TaskRegistry
             ContextTokens = ContextTokens,
             MainActivity = MainActivity,
             MainActivityText = MainActivityText,
+            Title = CustomTitle ?? AiTitle,
         };
     }
 }

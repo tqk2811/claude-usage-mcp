@@ -474,4 +474,21 @@ public class TaskRegistryTests
         _registry.Apply(Prompt("s", @"D:\other"));
         Assert.Equal(@"D:\launch", _registry.GetSnapshot().Single().Cwd);
     }
+
+    [Fact]
+    public void SetTitle_CustomWinsOverAi_RaisesChangedOnlyOnChange()
+    {
+        _registry.Apply(Prompt("s", @"D:"));
+        int changed = 0;
+        _registry.Changed += (_, _) => changed++;
+        _registry.SetTitle("s", TitleKind.Ai, "Generated");
+        Assert.Equal("Generated", _registry.GetSnapshot().Single().Title);
+        _registry.SetTitle("s", TitleKind.Ai, "Generated");
+        Assert.Equal(1, changed);
+        _registry.SetTitle("s", TitleKind.Custom, "Renamed");
+        Assert.Equal("Renamed", _registry.GetSnapshot().Single().Title);
+        _registry.SetTitle("s", TitleKind.Ai, "Newer generated");
+        Assert.Equal("Renamed", _registry.GetSnapshot().Single().Title);
+        Assert.Equal(2, changed);
+    }
 }

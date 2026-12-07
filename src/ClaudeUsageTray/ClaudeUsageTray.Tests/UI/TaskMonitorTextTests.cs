@@ -150,4 +150,19 @@ public class TaskMonitorTextTests
         Assert.Equal(CronText.MaxPromptLength + 1, cut.Length);
         Assert.EndsWith("\u2026", cut);
     }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("  ", false)]
+    [InlineData("My title", true)]
+    public void SessionItem_MainText_AppendsTitleWhenKnown(string? title, bool shown)
+    {
+        ClaudeSession session = new()
+        {
+            SessionId = "s", LastActivity = DateTimeOffset.UnixEpoch, Tasks = [], MainState = MainSessionState.Waiting, Title = title,
+        };
+        string label = LocalizationManager.Instance[MainSessionStateText.ResourceKey(MainSessionState.Waiting)];
+        SessionItem item = new(session, DateTimeOffset.UnixEpoch, TimeZoneInfo.Utc);
+        Assert.Equal(shown ? label + " · My title" : label, item.MainText);
+    }
 }

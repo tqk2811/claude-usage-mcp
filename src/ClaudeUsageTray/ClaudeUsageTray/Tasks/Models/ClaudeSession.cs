@@ -12,6 +12,9 @@ public sealed record ClaudeSession
 
     public string? TranscriptPath { get; init; }
 
+    /// <summary>Session title from its transcript: the user rename if any, else the generated one; <c>null</c> while unknown.</summary>
+    public string? Title { get; init; }
+
     /// <summary>Last hook call or transcript write.</summary>
     public required DateTimeOffset LastActivity { get; init; }
 

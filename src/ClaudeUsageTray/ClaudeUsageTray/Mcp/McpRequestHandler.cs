@@ -220,6 +220,7 @@ public sealed class McpRequestHandler
                 {
                     ["session_id"] = s.SessionId,
                     ["cwd"] = s.Cwd,
+                    ["title"] = s.Title,
                     ["main_state"] = s.MainState.ToString().ToLowerInvariant(),
                     ["main_state_since"] = s.MainState == MainSessionState.Unknown ? null : Iso(s.MainStateSince),
                     ["main_state_seconds"] = s.MainState == MainSessionState.Unknown ? null : Seconds(now - s.MainStateSince),

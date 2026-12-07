@@ -50,6 +50,8 @@ public sealed partial class TranscriptWatcher : IDisposable
     private readonly Dictionary<string, FileState> _files = new(StringComparer.Ordinal);
     /// <summary>Sessions whose launch folder was handed to the registry (or cannot be found).</summary>
     private readonly HashSet<string> _launchResolved = new(StringComparer.Ordinal);
+    /// <summary>Sessions whose transcript was scanned once for its title (the initial tail read may miss it).</summary>
+    private readonly HashSet<string> _titleResolved = new(StringComparer.Ordinal);
     private ITimer? _timer;
     /// <summary>Set by <see cref="Stop"/>: a pass already queued on the timer must not touch the cleared state.</summary>
     private volatile bool _stopped;
@@ -80,6 +82,7 @@ public sealed partial class TranscriptWatcher : IDisposable
         {
             _files.Clear();
             _launchResolved.Clear();
+            _titleResolved.Clear();
         }
     }
 
@@ -106,6 +109,7 @@ public sealed partial class TranscriptWatcher : IDisposable
             foreach (string gone in _files.Keys.Except(keys).ToList())
                 _files.Remove(gone);
             _launchResolved.RemoveWhere(x => !keys.Contains(x));
+            _titleResolved.RemoveWhere(x => !keys.Contains(x));
             foreach (ClaudeSession session in sessions)
             {
                 if (_stopped)
@@ -115,6 +119,7 @@ public sealed partial class TranscriptWatcher : IDisposable
                 try
                 {
                     ResolveLaunchCwd(session.SessionId, session.TranscriptPath);
+                    ResolveTitle(session.SessionId, session.TranscriptPath);
                     PollFile(session.SessionId, session.TranscriptPath);
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -232,6 +237,70 @@ public sealed partial class TranscriptWatcher : IDisposable
             _registry.SetLaunchCwd(sessionId, cwd);
         if (final)
             _launchResolved.Add(sessionId);
+    }
+
+    /// <summary>
+    /// Session title from one transcript line: <c>custom-title</c> (<c>customTitle</c>, user rename) or <c>ai-title</c>
+    /// (<c>aiTitle</c>); <c>null</c> for any other line or an empty title.
+    /// </summary>
+    public static SessionTitle? ParseTitle(string line)
+    {
+        if (!line.Contains("-title\"", StringComparison.Ordinal))
+            return null;
+        JsonObject? root;
+        try
+        {
+            root = JsonNode.Parse(line) as JsonObject;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+        if (root is null)
+            return null;
+        (TitleKind kind, string? text) = root.GetString("type") switch
+        {
+            "custom-title" => (TitleKind.Custom, root.GetString("customTitle")),
+            "ai-title" => (TitleKind.Ai, root.GetString("aiTitle")),
+            _ => (TitleKind.Ai, null),
+        };
+        return string.IsNullOrWhiteSpace(text) ? null : new SessionTitle(kind, text.Trim());
+    }
+
+    /// <summary>
+    /// Latest custom and AI title of a whole transcript, streamed line by line (it can be large). <c>null</c> when the
+    /// file is missing or has none of that kind.
+    /// </summary>
+    public static (string? Custom, string? Ai) ReadLatestTitles(string path)
+    {
+        if (!File.Exists(path))
+            return (null, null);
+        string? custom = null;
+        string? ai = null;
+        using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using StreamReader reader = new(stream, Encoding.UTF8);
+        while (reader.ReadLine() is { } line)
+        {
+            if (ParseTitle(line) is not { } title)
+                continue;
+            if (title.Kind == TitleKind.Custom)
+                custom = title.Text;
+            else
+                ai = title.Text;
+        }
+        return (custom, ai);
+    }
+
+    private void ResolveTitle(string sessionId, string path)
+    {
+        if (_titleResolved.Contains(sessionId) || !File.Exists(path))
+            return;
+        (string? custom, string? ai) = ReadLatestTitles(path);
+        if (ai is not null)
+            _registry.SetTitle(sessionId, TitleKind.Ai, ai);
+        if (custom is not null)
+            _registry.SetTitle(sessionId, TitleKind.Custom, custom);
+        _titleResolved.Add(sessionId);
     }
 
     private static string AgentKey(string sessionId, string agentId) => sessionId + "/" + agentId;
@@ -413,6 +482,9 @@ public sealed partial class TranscriptWatcher : IDisposable
     private static string? Cap(string? text)
         => text is null || text.Length <= MaxActivityLength ? text : text[..(MaxActivityLength - 1)].TrimEnd() + "\u2026";
 
+    /// <summary>A session title line of a transcript.</summary>
+    public readonly record struct SessionTitle(TitleKind Kind, string Text);
+
     /// <summary>What a main-conversation transcript line says about the main turn.</summary>
     public enum MainLineKind
     {
@@ -533,6 +605,8 @@ public sealed partial class TranscriptWatcher : IDisposable
             else
                 _registry.MarkMainActive(sessionId, main.At);
         }
+        if (ParseTitle(line) is { } title)
+            _registry.SetTitle(sessionId, title.Kind, title.Text);
         if (ParseContextTokens(line, sidechain: false) is long tokens)
             _registry.SetContextTokens(sessionId, tokens);
         if (ParseAgentActivity(line, sidechain: false) is { Activity: { } activity } parsed)

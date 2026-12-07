@@ -27,6 +27,8 @@ public sealed class SessionItem : ObservableObject
         MainText = session.MainState == MainSessionState.Waiting && session.Tasks.Count > 0
             ? LocalizationManager.Instance["TaskMonitorMainPaused"]
             : LocalizationManager.Instance[MainSessionStateText.ResourceKey(session.MainState)];
+        if (!string.IsNullOrWhiteSpace(session.Title))
+            MainText += " \u00B7 " + session.Title;
         _mainStateSince = session.MainStateSince;
         // Shown in every state: after Stop it is the last thing the main session did (user's choice).
         MainActivity = AgentActivityText.Select(session.MainActivity, session.MainActivityText, activitySource);
@@ -43,6 +45,7 @@ public sealed class SessionItem : ObservableObject
 
     public MainSessionState MainState { get; }
 
+    /// <summary>State label, followed by <c> · </c> and the session title when known.</summary>
     public string MainText { get; }
 
     /// <summary>Context window size of the main conversation, e.g. <c>84.2k tokens</c>; empty while unknown.</summary>

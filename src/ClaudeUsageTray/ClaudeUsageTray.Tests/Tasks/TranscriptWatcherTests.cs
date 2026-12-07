@@ -430,4 +430,51 @@ public sealed class TranscriptWatcherTests : IDisposable
         Assert.Null(TranscriptWatcher.ReadLaunchCwd(Path.Combine(_dir, "none.jsonl"), out bool final));
         Assert.False(final);
     }
+
+    [Fact]
+    public void ParseTitle_CustomAndAi_AndOtherLines()
+    {
+        Assert.Equal(new TranscriptWatcher.SessionTitle(TitleKind.Custom, "Fork"),
+            TranscriptWatcher.ParseTitle("""{"type":"custom-title","customTitle":"Fork","sessionId":"s"}"""));
+        Assert.Equal(new TranscriptWatcher.SessionTitle(TitleKind.Ai, "Token count"),
+            TranscriptWatcher.ParseTitle("""{"type":"ai-title","aiTitle":"Token count","sessionId":"s"}"""));
+        Assert.Null(TranscriptWatcher.ParseTitle("""{"type":"user","message":"hello"}"""));
+        Assert.Null(TranscriptWatcher.ParseTitle("""{"type":"user","message":"quote \"ai-title\" here"}"""));
+        Assert.Null(TranscriptWatcher.ParseTitle("""{"type":"ai-title","aiTitle":"  "}"""));
+        Assert.Null(TranscriptWatcher.ParseTitle("""{"type":"ai-title","aiTitle":"cut"""));
+    }
+
+    [Fact]
+    public void Poll_TitleBeforeInitialTail_IsFoundByFullScan_LatestWinsAndCustomPreferred()
+    {
+        StringBuilder text = new();
+        text.Append("""{"type":"ai-title","aiTitle":"First ai"}""" + "\n");
+        text.Append("""{"type":"custom-title","customTitle":"Mine"}""" + "\n");
+        text.Append("""{"type":"ai-title","aiTitle":"Second ai"}""" + "\n");
+        text.Append(new string('x', 100 * 1024) + "\n");
+        File.WriteAllText(_transcript, text.ToString(), new UTF8Encoding(false));
+        StartTask("t1");
+        _watcher.Poll();
+        Assert.Equal("Mine", _registry.GetSnapshot().Single().Title);
+    }
+
+    [Fact]
+    public void Poll_AiTitleOnly_AndNewTitleLineAppended()
+    {
+        File.WriteAllText(_transcript, """{"type":"ai-title","aiTitle":"Old"}""" + "\n" + new string('x', 100 * 1024) + "\n", new UTF8Encoding(false));
+        StartTask("t1");
+        _watcher.Poll();
+        Assert.Equal("Old", _registry.GetSnapshot().Single().Title);
+        Append("""{"type":"ai-title","aiTitle":"New"}""" + "\n");
+        _watcher.Poll();
+        Assert.Equal("New", _registry.GetSnapshot().Single().Title);
+    }
+
+    [Fact]
+    public void Poll_NoTitle_LeavesTitleNull()
+    {
+        StartTask("t1");
+        _watcher.Poll();
+        Assert.Null(_registry.GetSnapshot().Single().Title);
+    }
 }
