@@ -7,5 +7,8 @@ namespace ClaudeUsageTray.UI.Helpers;
 public static class AgentActivityText
 {
     public static string? Select(RunningTask task, AgentActivitySource source)
-        => source == AgentActivitySource.TextOnly ? task.LastText : task.LastActivity;
+        => Select(task.LastActivity, task.LastText, source);
+
+    public static string? Select(string? activity, string? text, AgentActivitySource source)
+        => source == AgentActivitySource.TextOnly ? text : activity;
 }

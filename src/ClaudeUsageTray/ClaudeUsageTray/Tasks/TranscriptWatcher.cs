@@ -329,8 +329,11 @@ public sealed partial class TranscriptWatcher : IDisposable
     /// <summary>What one subagent transcript line says: <see cref="ParseLastActivity"/> and <see cref="ParseLastText"/> from a single parse.</summary>
     public readonly record struct AgentActivity(string? Activity, string? Text);
 
-    /// <summary>Both activity values of one subagent <c>assistant</c> line; <c>null</c> for any other line.</summary>
-    public static AgentActivity? ParseAgentActivity(string line)
+    /// <summary>
+    /// Both activity values of one <c>assistant</c> line of a subagent transcript (<paramref name="sidechain"/> <c>true</c>) or of the
+    /// main conversation (<c>false</c>); <c>null</c> for any other line.
+    /// </summary>
+    public static AgentActivity? ParseAgentActivity(string line, bool sidechain = true)
     {
         if (!line.Contains("\"assistant\"", StringComparison.Ordinal) || !line.Contains("\"content\"", StringComparison.Ordinal))
             return null;
@@ -343,7 +346,7 @@ public sealed partial class TranscriptWatcher : IDisposable
         {
             return null;
         }
-        if (root is null || root.GetString("type") != "assistant" || !root.GetBool("isSidechain")
+        if (root is null || root.GetString("type") != "assistant" || root.GetBool("isSidechain") != sidechain
             || (root["message"] as JsonObject)?["content"] is not JsonArray content)
             return null;
         string? activity = null;
@@ -532,6 +535,8 @@ public sealed partial class TranscriptWatcher : IDisposable
         }
         if (ParseContextTokens(line, sidechain: false) is long tokens)
             _registry.SetContextTokens(sessionId, tokens);
+        if (ParseAgentActivity(line, sidechain: false) is { Activity: { } activity } parsed)
+            _registry.SetMainActivity(sessionId, activity, parsed.Text);
     }
 
     private void PollSafe()

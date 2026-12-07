@@ -6,6 +6,7 @@ using ClaudeUsageTray.Localization;
 using ClaudeUsageTray.Tasks.Enums;
 using ClaudeUsageTray.Tasks.Models;
 using ClaudeUsageTray.UI.Helpers;
+using ClaudeUsageTray.UI.ViewModels;
 
 namespace ClaudeUsageTray.Tests.UI;
 
@@ -77,6 +78,25 @@ public class TaskMonitorTextTests
             LastActivity = "Read A.cs", LastText = "Looking at A",
         };
         Assert.Equal(expected, AgentActivityText.Select(task, source));
+    }
+
+    [Theory]
+    [InlineData(MainSessionState.Running, true)]
+    [InlineData(MainSessionState.Waiting, false)]
+    [InlineData(MainSessionState.AwaitingUser, false)]
+    [InlineData(MainSessionState.Unknown, false)]
+    public void SessionItem_ShowsMainActivityOnlyWhileRunning(MainSessionState state, bool shown)
+    {
+        ClaudeSession session = new()
+        {
+            SessionId = "s", LastActivity = DateTimeOffset.UnixEpoch, Tasks = [], MainState = state,
+            MainActivity = "Read A.cs", MainActivityText = "Looking at A",
+        };
+        SessionItem item = new(session, DateTimeOffset.UnixEpoch, TimeZoneInfo.Utc);
+        Assert.Equal(shown, item.HasMainActivity);
+        Assert.Equal(shown ? "Read A.cs" : null, item.MainActivity);
+        SessionItem textOnly = new(session, DateTimeOffset.UnixEpoch, TimeZoneInfo.Utc, AgentActivitySource.TextOnly);
+        Assert.Equal(shown ? "Looking at A" : null, textOnly.MainActivity);
     }
 
     [Theory]

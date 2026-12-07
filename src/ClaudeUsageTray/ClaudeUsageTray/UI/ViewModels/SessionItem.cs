@@ -28,6 +28,10 @@ public sealed class SessionItem : ObservableObject
             ? LocalizationManager.Instance["TaskMonitorMainPaused"]
             : LocalizationManager.Instance[MainSessionStateText.ResourceKey(session.MainState)];
         _mainStateSince = session.MainStateSince;
+        // Only a running main session shows what it is doing; later states would show a stale line.
+        MainActivity = session.MainState == MainSessionState.Running
+            ? AgentActivityText.Select(session.MainActivity, session.MainActivityText, activitySource)
+            : null;
         ContextText = TokenCountFormatter.FormatText(session.ContextTokens);
         Tasks = session.Tasks.Select(x => new TaskItem(x, now, activitySource)).ToList();
         // Cron jobs are listed apart and never count as running work (no effect on MainText or colors).
@@ -45,6 +49,11 @@ public sealed class SessionItem : ObservableObject
 
     /// <summary>Context window size of the main conversation, e.g. <c>84.2k tokens</c>; empty while unknown.</summary>
     public string ContextText { get; }
+
+    /// <summary>Latest text or tool call of the main conversation; <c>null</c> unless it is running.</summary>
+    public string? MainActivity { get; }
+
+    public bool HasMainActivity => !string.IsNullOrEmpty(MainActivity);
 
     public bool HasContext => ContextText.Length > 0;
 

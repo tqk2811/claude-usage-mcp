@@ -337,6 +337,29 @@ public sealed class TranscriptWatcherTests : IDisposable
     }
 
     [Fact]
+    public void ParseAgentActivity_MainLine_NeedsSidechainFalse()
+    {
+        string main = ContentLine(false, """[{"type":"text","text":"Working on it"},{"type":"tool_use","name":"Read","input":{"file_path":"C:/x/A.cs"}}]""");
+        TranscriptWatcher.AgentActivity? activity = TranscriptWatcher.ParseAgentActivity(main, sidechain: false);
+        Assert.Equal("Read A.cs", activity?.Activity);
+        Assert.Equal("Working on it", activity?.Text);
+        Assert.Null(TranscriptWatcher.ParseAgentActivity(main)); // default: subagent lines only
+        Assert.Null(TranscriptWatcher.ParseAgentActivity(ContentLine(true, """[{"type":"text","text":"x"}]"""), sidechain: false));
+    }
+
+    [Fact]
+    public void Poll_MainTranscript_SetsMainActivity()
+    {
+        StartTask("t1");
+        _watcher.Poll();
+        Append(ContentLine(false, """[{"type":"tool_use","name":"Glob","input":{"pattern":"*.cs"}}]""") + "\n");
+        _watcher.Poll();
+        ClaudeSession session = _registry.GetSnapshot().Single();
+        Assert.Equal("Glob *.cs", session.MainActivity);
+        Assert.Null(session.MainActivityText);
+    }
+
+    [Fact]
     public void Poll_AgentTranscript_SetsLastActivity()
     {
         _registry.Apply(new HookEvent

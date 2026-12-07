@@ -27,4 +27,10 @@ public sealed record ClaudeSession
 
     /// <summary>Context window size of the main conversation (usage of its last assistant message); <c>null</c> while unknown.</summary>
     public long? ContextTokens { get; init; }
+
+    /// <summary>Latest text or tool call of the main conversation; <c>null</c> until seen in the current turn.</summary>
+    public string? MainActivity { get; init; }
+
+    /// <summary>Latest text block of the main conversation (tool calls ignored).</summary>
+    public string? MainActivityText { get; init; }
 }

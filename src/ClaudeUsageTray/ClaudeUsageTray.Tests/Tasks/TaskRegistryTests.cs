@@ -23,6 +23,30 @@ public class TaskRegistryTests
     private IReadOnlyList<RunningTask> Tasks(string sessionId = Fixtures.SessionId)
         => _registry.GetSnapshot().Single(x => x.SessionId == sessionId).Tasks;
 
+    [Fact]
+    public void SetMainActivity_RaisesChangedOnlyOnChange_AndClearsOnNewPrompt()
+    {
+        _registry.Apply(new HookEvent { Kind = HookEventKind.PromptSubmitted, SessionId = "s" });
+        _changes = 0;
+        _registry.SetMainActivity("s", "Read A.cs", "Looking");
+        Assert.Equal(1, _changes);
+        _registry.SetMainActivity("s", "Read A.cs", "Looking");
+        Assert.Equal(1, _changes);
+        _registry.SetMainActivity("s", "Glob *", null); // a tool call keeps the text
+        ClaudeSession session = _registry.GetSnapshot().Single();
+        Assert.Equal("Glob *", session.MainActivity);
+        Assert.Equal("Looking", session.MainActivityText);
+        _registry.SetMainActivity("unknown", "x"); // unknown session: ignored
+        Assert.Equal(2, _changes);
+
+        _registry.Apply(new HookEvent { Kind = HookEventKind.Stop, SessionId = "s" });
+        Assert.Equal("Glob *", _registry.GetSnapshot().Single().MainActivity); // kept until the next turn starts
+        _registry.Apply(new HookEvent { Kind = HookEventKind.PromptSubmitted, SessionId = "s" });
+        session = _registry.GetSnapshot().Single();
+        Assert.Null(session.MainActivity);
+        Assert.Null(session.MainActivityText);
+    }
+
     private static HookEvent Started(string session, string id, TaskKind kind = TaskKind.Shell) => new()
     {
         Kind = HookEventKind.TaskStarted,

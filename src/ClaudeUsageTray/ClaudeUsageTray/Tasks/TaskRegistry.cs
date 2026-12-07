@@ -184,6 +184,27 @@ public sealed class TaskRegistry
             Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>
+    /// Sets the latest activity of the main conversation, read from its transcript; <paramref name="text"/>, the latest text block,
+    /// is kept unchanged when <c>null</c> (a tool call). Cleared when the next user prompt starts a turn.
+    /// </summary>
+    public void SetMainActivity(string sessionId, string activity, string? text = null)
+    {
+        bool changed = false;
+        lock (_lock)
+        {
+            if (_sessions.TryGetValue(sessionId, out SessionState? session)
+                && (session.MainActivity != activity || (text is not null && session.MainActivityText != text)))
+            {
+                session.MainActivity = activity;
+                session.MainActivityText = text ?? session.MainActivityText;
+                changed = true;
+            }
+        }
+        if (changed)
+            Changed?.Invoke(this, EventArgs.Empty);
+    }
+
     /// <summary>Marks activity seen outside hooks (transcript written at <paramref name="at"/>).</summary>
     public void Touch(string sessionId, DateTimeOffset at)
     {
@@ -287,6 +308,9 @@ public sealed class TaskRegistry
                     changed |= Reconcile(session, e.BackgroundTasks);
                 break;
             case HookEventKind.PromptSubmitted:
+                changed |= session.ClearMainActivity(); // a new turn: the previous turn's last line is stale
+                changed |= session.SetMainState(MainSessionState.Running, now);
+                break;
             case HookEventKind.UserAnswered:
                 changed |= session.SetMainState(MainSessionState.Running, now);
                 break;
@@ -378,6 +402,20 @@ public sealed class TaskRegistry
 
         public long? ContextTokens { get; set; }
 
+        /// <summary>Latest text or tool call of the main conversation (transcript).</summary>
+        public string? MainActivity { get; set; }
+
+        /// <summary>Latest text block of the main conversation.</summary>
+        public string? MainActivityText { get; set; }
+
+        public bool ClearMainActivity()
+        {
+            bool had = MainActivity is not null || MainActivityText is not null;
+            MainActivity = null;
+            MainActivityText = null;
+            return had;
+        }
+
         /// <summary>Cron jobs by ID, in the order they were added.</summary>
         public Dictionary<string, CronJob> Crons { get; } = new(StringComparer.Ordinal);
 
@@ -435,6 +473,8 @@ public sealed class TaskRegistry
             MainState = MainState,
             MainStateSince = MainStateSince,
             ContextTokens = ContextTokens,
+            MainActivity = MainActivity,
+            MainActivityText = MainActivityText,
         };
     }
 }
