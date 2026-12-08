@@ -1,3 +1,7 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using ClaudeUsageTray.Helpers;
+using ClaudeUsageTray.Tasks.Models;
 using ClaudeUsageTray.Diagnostics;
 
 namespace ClaudeUsageTray.Tasks;
@@ -6,7 +10,9 @@ namespace ClaudeUsageTray.Tasks;
 /// Watches the Claude Code projects folder (<c>&lt;config dir&gt;\projects</c>) for session transcript writes
 /// (<c>&lt;projects&gt;\&lt;project&gt;\&lt;session-guid&gt;.jsonl</c>) and adds a session the <see cref="TaskRegistry"/>
 /// does not know yet (<see cref="TaskRegistry.DiscoverSession"/>), so sessions already running when the monitor starts
-/// show up on their next write instead of their next hook. Subagent transcripts and other files are ignored.
+/// show up on their next write instead of their next hook. A write to a subagent transcript
+/// (<c>&lt;project&gt;\&lt;session-guid&gt;\subagents\agent-&lt;id&gt;.jsonl</c>) of a running background agent the registry
+/// misses (launched before the tray started) adds it (<see cref="TaskRegistry.DiscoverSubagent"/>). Other files are ignored.
 /// A missing folder means no watcher; a watcher error is logged and the watcher is recreated.
 /// Owns its <see cref="FileSystemWatcher"/>; the registry is shared, not owned.
 /// </summary>
@@ -18,6 +24,9 @@ public sealed class SessionDiscoveryWatcher : IDisposable
     private readonly string _projectsDir;
     private readonly object _lock = new();
     private FileSystemWatcher? _watcher;
+    /// <summary>Agents (<c>session/agent</c>) whose meta said foreground or finished: never added, their writes skip the meta read.</summary>
+    private readonly HashSet<string> _ignoredAgents = new(StringComparer.Ordinal);
+    private const int MaxIgnoredAgents = 1024;
 
     /// <summary>Raised (thread-pool thread) after a session was added.</summary>
     public event EventHandler? SessionDiscovered;
@@ -89,9 +98,60 @@ public sealed class SessionDiscoveryWatcher : IDisposable
         return Guid.TryParseExact(name, "D", out _) ? name : null;
     }
 
-    /// <summary>Handles one written file; public for tests. Returns whether a session was added.</summary>
+    /// <summary>
+    /// Session and agent id of a subagent transcript: <paramref name="path"/> is
+    /// <c>&lt;projectsDir&gt;\&lt;one folder&gt;\&lt;session-guid&gt;\subagents\agent-&lt;id&gt;.jsonl</c>;
+    /// <paramref name="sessionTranscript"/> is the sibling <c>&lt;one folder&gt;\&lt;session-guid&gt;.jsonl</c>.
+    /// The agent id is what the <c>Agent</c> hook and <c>&lt;task-notification&gt;</c> call the task. <c>false</c> for anything else.
+    /// </summary>
+    public static bool TryGetAgent(string projectsDir, string path, out string sessionId, out string agentId, out string sessionTranscript)
+    {
+        sessionId = agentId = sessionTranscript = "";
+        if (!path.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase))
+            return false;
+        string name = Path.GetFileNameWithoutExtension(path);
+        string? subagentsDir = Path.GetDirectoryName(path);
+        string? sessionDir = subagentsDir is null ? null : Path.GetDirectoryName(subagentsDir);
+        if (!name.StartsWith("agent-", StringComparison.Ordinal) || name.Length <= "agent-".Length
+            || sessionDir is null || !string.Equals(Path.GetFileName(subagentsDir), "subagents", StringComparison.OrdinalIgnoreCase))
+            return false;
+        string transcript = sessionDir + ".jsonl";
+        if (TryGetSessionId(projectsDir, transcript) is not { } id)
+            return false;
+        sessionId = id;
+        agentId = name["agent-".Length..];
+        sessionTranscript = transcript;
+        return true;
+    }
+
+    /// <summary>
+    /// Reads <c>agent-&lt;id&gt;.meta.json</c> beside the agent transcript <paramref name="agentTranscript"/>;
+    /// <c>null</c> when missing or unreadable.
+    /// </summary>
+    public static AgentMeta? ReadAgentMeta(string agentTranscript)
+    {
+        string metaPath = Path.ChangeExtension(agentTranscript, ".meta.json");
+        try
+        {
+            if (!File.Exists(metaPath))
+                return null;
+            using FileStream stream = new(metaPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            if (JsonNode.Parse(stream) is not JsonObject obj)
+                return null;
+            return new AgentMeta(obj.GetString("requestShape") == "background", obj.GetBool("finished"),
+                obj.GetString("description"), obj.GetString("model"));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Handles one written file; public for tests. Returns whether a session or a subagent was added.</summary>
     public bool OnFileWritten(string path)
     {
+        if (TryGetAgent(_projectsDir, path, out string agentSession, out string agentId, out string sessionTranscript))
+            return OnAgentWritten(path, agentSession, agentId, sessionTranscript);
         if (TryGetSessionId(_projectsDir, path) is not { } sessionId || _registry.Contains(sessionId))
             return false; // the cheap path for the many Changed events of a known session
         if (!_registry.DiscoverSession(sessionId, path, _time.GetUtcNow()))
@@ -99,6 +159,53 @@ public sealed class SessionDiscoveryWatcher : IDisposable
         _log?.Info($"Found session {sessionId} from its transcript");
         SessionDiscovered?.Invoke(this, EventArgs.Empty);
         return true;
+    }
+
+    /// <summary>
+    /// A subagent transcript was written: adds the agent as a running task when its meta file says it is a background
+    /// agent not finished yet and the registry does not know it (hook data wins; an ended agent's last writes do not
+    /// bring it back). Foreground agents are skipped: their caller waits for them, nothing ends them in the monitor.
+    /// An unknown session is discovered first from the sibling session transcript.
+    /// </summary>
+    private bool OnAgentWritten(string path, string sessionId, string agentId, string sessionTranscript)
+    {
+        string key = sessionId + "/" + agentId;
+        lock (_ignoredAgents)
+        {
+            if (_ignoredAgents.Contains(key))
+                return false; // a foreground or finished agent writes many times; read its meta once
+        }
+        if (_registry.IsAgentKnown(sessionId, agentId))
+            return false;
+        if (ReadAgentMeta(path) is not { } meta)
+            return false; // not written yet (or an old Claude Code): background or not is unknown, try on the next write
+        if (!meta.IsBackground || meta.IsFinished)
+        {
+            lock (_ignoredAgents)
+            {
+                if (_ignoredAgents.Count >= MaxIgnoredAgents)
+                    _ignoredAgents.Clear();
+                _ignoredAgents.Add(key);
+            }
+            return false;
+        }
+        bool sessionAdded = !_registry.Contains(sessionId) && _registry.DiscoverSession(sessionId, sessionTranscript, _time.GetUtcNow());
+        DateTimeOffset startedAt = _time.GetUtcNow();
+        try
+        {
+            DateTime created = File.GetCreationTimeUtc(path);
+            if (created.Year > 1601 && created <= startedAt.UtcDateTime)
+                startedAt = new DateTimeOffset(created, TimeSpan.Zero);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+        bool agentAdded = _registry.DiscoverSubagent(sessionId, agentId, meta.Description ?? agentId, meta.Model, startedAt);
+        if (agentAdded)
+            _log?.Info($"Found background agent {agentId} of session {sessionId} from its transcript");
+        if (sessionAdded || agentAdded)
+            SessionDiscovered?.Invoke(this, EventArgs.Empty);
+        return sessionAdded || agentAdded;
     }
 
     private void CreateLocked()

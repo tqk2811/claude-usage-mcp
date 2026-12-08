@@ -24,6 +24,63 @@ public class TaskRegistryTests
         => _registry.GetSnapshot().Single(x => x.SessionId == sessionId).Tasks;
 
     [Fact]
+    public void DiscoverSubagent_AddsOnce_OnlyForKnownSession()
+    {
+        DateTimeOffset at = _time.GetUtcNow();
+        Assert.False(_registry.DiscoverSubagent("s", "a1", "D", null, at)); // unknown session
+        Assert.True(_registry.DiscoverSession("s", "t.jsonl", at));
+        _changes = 0;
+        Assert.True(_registry.DiscoverSubagent("s", "a1", "D", "opus", at));
+        Assert.False(_registry.DiscoverSubagent("s", "a1", "Other", null, at));
+        RunningTask task = Assert.Single(Tasks("s"));
+        Assert.Equal(("a1", TaskKind.Subagent, "D", "opus"), (task.Id, task.Kind, task.Description, task.Model));
+        Assert.Equal(1, _changes);
+        Assert.True(_registry.IsAgentKnown("s", "a1"));
+    }
+
+    [Fact]
+    public void DiscoverSubagent_HookTaskWins()
+    {
+        _registry.Apply(new HookEvent { Kind = HookEventKind.TaskStarted, SessionId = "s", TaskId = "a1", TaskKind = TaskKind.Subagent, Description = "Hook" });
+        Assert.False(_registry.DiscoverSubagent("s", "a1", "Meta", null, _time.GetUtcNow()));
+        Assert.Equal("Hook", Assert.Single(Tasks("s")).Description);
+    }
+
+    [Fact]
+    public void DiscoverSubagent_PendingAgent_LeftToItsHook()
+    {
+        _registry.Apply(new HookEvent { Kind = HookEventKind.SubagentStarted, SessionId = "s", TaskId = "a1" });
+        Assert.False(_registry.DiscoverSubagent("s", "a1", "Meta", null, _time.GetUtcNow()));
+        Assert.Empty(Tasks("s"));
+    }
+
+    [Theory]
+    [InlineData("notification")]
+    [InlineData("SubagentStop")]
+    [InlineData("TaskStop")]
+    public void DiscoverSubagent_EndedAgent_IsNotResurrected(string end)
+    {
+        DateTimeOffset at = _time.GetUtcNow();
+        _registry.DiscoverSession("s", "t.jsonl", at);
+        Assert.True(_registry.DiscoverSubagent("s", "a1", "D", null, at));
+        switch (end)
+        {
+            case "notification":
+                _registry.CompleteTask("s", "a1");
+                break;
+            case "SubagentStop":
+                _registry.Apply(new HookEvent { Kind = HookEventKind.SubagentStopped, SessionId = "s", TaskId = "a1" });
+                break;
+            default:
+                _registry.Apply(new HookEvent { Kind = HookEventKind.TaskStopped, SessionId = "s", TaskId = "a1" });
+                break;
+        }
+        Assert.Empty(Tasks("s"));
+        Assert.False(_registry.DiscoverSubagent("s", "a1", "D", null, at));
+        Assert.Empty(Tasks("s"));
+    }
+
+    [Fact]
     public void SetMainActivity_RaisesChangedOnlyOnChange_AndClearsOnNewPrompt()
     {
         _registry.Apply(new HookEvent { Kind = HookEventKind.PromptSubmitted, SessionId = "s" });

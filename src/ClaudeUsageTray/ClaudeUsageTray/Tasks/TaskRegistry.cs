@@ -76,9 +76,16 @@ public sealed class TaskRegistry
     /// <summary>A transcript said the task ended (completed, failed or killed).</summary>
     public void CompleteTask(string sessionId, string taskId)
     {
-        bool changed;
+        bool changed = false;
         lock (_lock)
-            changed = _sessions.TryGetValue(sessionId, out SessionState? session) && session.RemoveTask(taskId);
+        {
+            if (_sessions.TryGetValue(sessionId, out SessionState? session))
+            {
+                changed = session.RemoveTask(taskId);
+                // DiscoverSubagent must not bring an agent back from its last transcript writes.
+                Remember(session.StoppedAgents, taskId, _time.GetUtcNow());
+            }
+        }
         if (changed)
             Changed?.Invoke(this, EventArgs.Empty);
     }
@@ -270,6 +277,46 @@ public sealed class TaskRegistry
     }
 
     /// <summary>
+    /// Whether the session knows the agent: listed as a task, already ended or stopped (its last transcript writes
+    /// must not add it again), or <c>SubagentStart</c> seen so its <c>PostToolUse</c> will add it.
+    /// <c>false</c> for an unknown session.
+    /// </summary>
+    public bool IsAgentKnown(string sessionId, string agentId)
+    {
+        lock (_lock)
+            return _sessions.TryGetValue(sessionId, out SessionState? session) && IsAgentKnownLocked(session, agentId);
+    }
+
+    /// <summary>
+    /// Adds a running background subagent found by its transcript being written (launched before the tray started,
+    /// so its <c>PostToolUse</c> hook was missed). The id is the agent id, as the hook and <c>&lt;task-notification&gt;</c>
+    /// use, so their end signals remove it. Does nothing for an unknown session or a known agent (<see cref="IsAgentKnown"/>):
+    /// hook data wins. Returns whether it was added.
+    /// </summary>
+    public bool DiscoverSubagent(string sessionId, string agentId, string description, string? model, DateTimeOffset startedAt)
+    {
+        lock (_lock)
+        {
+            if (!_sessions.TryGetValue(sessionId, out SessionState? session) || IsAgentKnownLocked(session, agentId))
+                return false;
+            session.Tasks.Add(new RunningTask
+            {
+                Id = agentId,
+                Kind = TaskKind.Subagent,
+                Description = description,
+                Model = model,
+                StartedAt = startedAt,
+            });
+        }
+        Changed?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    private static bool IsAgentKnownLocked(SessionState session, string agentId)
+        => session.StoppedAgents.ContainsKey(agentId) || session.PendingAgents.ContainsKey(agentId)
+           || session.Tasks.Any(x => x.Id == agentId);
+
+    /// <summary>
     /// Forgets cron jobs no longer alive (<see cref="CronJob.IsAlive"/>), then drops sessions with no task or cron job left, not running a main turn (nor awaiting the user's answer) and no activity since <paramref name="cutoff"/>, and
     /// any session (tasks or a running turn) with no activity for <see cref="StaleSessionTimeout"/> (<see cref="CronSessionTimeout"/> when it holds cron jobs; closed without
     /// <c>SessionEnd</c>).
@@ -348,6 +395,7 @@ public sealed class TaskRegistry
                 changed |= StartTask(session, e, kind, now);
                 break;
             case HookEventKind.TaskStopped when e.TaskId is not null:
+                Remember(session.StoppedAgents, e.TaskId, now);
                 changed |= session.RemoveTask(e.TaskId);
                 break;
             case HookEventKind.SubagentStarted when e.TaskId is not null:
