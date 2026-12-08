@@ -199,12 +199,14 @@ public sealed class AppConfigTests : IDisposable
         config.Load();
         Assert.True(config.Current.UsageEnabled);
         Assert.True(config.Current.McpTasksToolEnabled);
+        Assert.True(config.Current.TaskDiscoveryEnabled);
 
-        config.Update(c => c with { UsageEnabled = false, McpTasksToolEnabled = false });
+        config.Update(c => c with { UsageEnabled = false, McpTasksToolEnabled = false, TaskDiscoveryEnabled = false });
         AppConfig reloaded = new(config.FilePath);
         reloaded.Load();
         Assert.False(reloaded.Current.UsageEnabled);
         Assert.False(reloaded.Current.McpTasksToolEnabled);
+        Assert.False(reloaded.Current.TaskDiscoveryEnabled);
     }
 
     [Fact]

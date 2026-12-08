@@ -69,6 +69,7 @@ public partial class SettingsWindow : FluentWindow
         CommandBox.Text = _registrar.RegisterCommand;
         McpPortBox.Value = config.Current.McpPort;
         TaskMonitorToggle.IsChecked = config.Current.TaskMonitorEnabled;
+        TaskDiscoveryToggle.IsChecked = config.Current.TaskDiscoveryEnabled;
         ShowOverlaySettings(config.Current);
         ShowMcpToolSwitches(config.Current);
         ShowUsageEnabled(config.Current);
@@ -116,6 +117,7 @@ public partial class SettingsWindow : FluentWindow
     private void OnConfigChanged(object? sender, EventArgs e)
     {
         TaskMonitorToggle.IsChecked = _config.Current.TaskMonitorEnabled;
+        TaskDiscoveryToggle.IsChecked = _config.Current.TaskDiscoveryEnabled;
         ShowOverlaySettings(_config.Current);
         ShowMcpToolSwitches(_config.Current);
         ShowUsageEnabled(_config.Current);
@@ -320,6 +322,9 @@ public partial class SettingsWindow : FluentWindow
 
     private void OnTaskMonitorClick(object sender, RoutedEventArgs e)
         => TrySave(c => c with { TaskMonitorEnabled = TaskMonitorToggle.IsChecked == true });
+
+    private void OnTaskDiscoveryClick(object sender, RoutedEventArgs e)
+        => TrySave(c => c with { TaskDiscoveryEnabled = TaskDiscoveryToggle.IsChecked == true });
 
     /// <summary>Live: the overlay follows the slider while it is dragged.</summary>
     private void OnBackgroundOpacityChanged(object sender, RoutedPropertyChangedEventArgs<double> e)

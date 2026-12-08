@@ -491,4 +491,36 @@ public class TaskRegistryTests
         Assert.Equal("Renamed", _registry.GetSnapshot().Single().Title);
         Assert.Equal(2, changed);
     }
+
+    [Fact]
+    public void DiscoverSession_AddsOnlyWhenAbsent_AndNeverOverridesHookData()
+    {
+        DateTimeOffset at = _time.GetUtcNow().AddMinutes(-1);
+        Assert.True(_registry.DiscoverSession("d", @"C:\p\d.jsonl", at));
+        Assert.Equal(1, _changes);
+        ClaudeSession found = _registry.GetSnapshot().Single();
+        Assert.Equal(@"C:\p\d.jsonl", found.TranscriptPath);
+        Assert.Equal(at, found.LastActivity);
+        Assert.True(_registry.Contains("d"));
+
+        _registry.Apply(new HookEvent { Kind = HookEventKind.PromptSubmitted, SessionId = "h", Cwd = @"C:\work", TranscriptPath = @"C:\hook.jsonl" });
+        _changes = 0;
+        Assert.False(_registry.DiscoverSession("h", @"C:\other.jsonl", at));
+        Assert.Equal(0, _changes);
+        ClaudeSession hooked = _registry.GetSnapshot().Single(x => x.SessionId == "h");
+        Assert.Equal(@"C:\hook.jsonl", hooked.TranscriptPath);
+        Assert.Equal(@"C:\work", hooked.Cwd);
+    }
+
+    [Fact]
+    public void DiscoverSession_IgnoresSessionEndedRecently()
+    {
+        _registry.Apply(new HookEvent { Kind = HookEventKind.PromptSubmitted, SessionId = "e" });
+        _registry.Apply(new HookEvent { Kind = HookEventKind.SessionEnded, SessionId = "e" });
+        _time.Advance(TimeSpan.FromSeconds(30));
+        Assert.False(_registry.DiscoverSession("e", "e.jsonl", _time.GetUtcNow()));
+        Assert.Empty(_registry.GetSnapshot());
+        _time.Advance(TaskRegistry.EndedDiscoveryGrace);
+        Assert.True(_registry.DiscoverSession("e", "e.jsonl", _time.GetUtcNow()));
+    }
 }

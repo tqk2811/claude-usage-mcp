@@ -30,6 +30,11 @@ public sealed class TaskRegistry
     private readonly TimeProvider _time;
     private readonly Dictionary<string, SessionState> _sessions = new(StringComparer.Ordinal);
     private long _nextOrder;
+    /// <summary>Sessions ended by <c>SessionEnd</c> and when (tray clock): a transcript write right after the end must not bring them back.</summary>
+    private readonly Dictionary<string, DateTimeOffset> _ended = new(StringComparer.Ordinal);
+
+    /// <summary>How long after <c>SessionEnd</c> <see cref="DiscoverSession"/> ignores the session.</summary>
+    public static readonly TimeSpan EndedDiscoveryGrace = TimeSpan.FromMinutes(2);
 
     public TaskRegistry(TimeProvider time)
     {
@@ -235,6 +240,35 @@ public sealed class TaskRegistry
         }
     }
 
+    /// <summary>Whether the session is in the registry.</summary>
+    public bool Contains(string sessionId)
+    {
+        lock (_lock)
+            return _sessions.ContainsKey(sessionId);
+    }
+
+    /// <summary>
+    /// Adds a session found by its transcript being written (no hook seen yet), with its transcript path and
+    /// <paramref name="at"/> as activity. Does nothing when the session is already known: hook data wins.
+    /// Returns whether it was added.
+    /// </summary>
+    public bool DiscoverSession(string sessionId, string transcriptPath, DateTimeOffset at)
+    {
+        lock (_lock)
+        {
+            if (_sessions.ContainsKey(sessionId))
+                return false;
+            DateTimeOffset now = _time.GetUtcNow();
+            foreach (string old in _ended.Where(x => now - x.Value >= EndedDiscoveryGrace).Select(x => x.Key).ToList())
+                _ended.Remove(old);
+            if (_ended.ContainsKey(sessionId))
+                return false; // Claude Code may still append to the transcript just after SessionEnd
+            _sessions.Add(sessionId, new SessionState(sessionId, _nextOrder++) { TranscriptPath = transcriptPath, LastActivity = at });
+        }
+        Changed?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
     /// <summary>
     /// Forgets cron jobs no longer alive (<see cref="CronJob.IsAlive"/>), then drops sessions with no task or cron job left, not running a main turn (nor awaiting the user's answer) and no activity since <paramref name="cutoff"/>, and
     /// any session (tasks or a running turn) with no activity for <see cref="StaleSessionTimeout"/> (<see cref="CronSessionTimeout"/> when it holds cron jobs; closed without
@@ -285,7 +319,10 @@ public sealed class TaskRegistry
     private bool ApplyLocked(HookEvent e)
     {
         if (e.Kind == HookEventKind.SessionEnded)
+        {
+            _ended[e.SessionId] = _time.GetUtcNow();
             return _sessions.Remove(e.SessionId);
+        }
 
         DateTimeOffset now = _time.GetUtcNow();
         bool changed = false;

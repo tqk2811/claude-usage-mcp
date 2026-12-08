@@ -109,7 +109,10 @@ listing, for each open Claude Code session:
   as running work; a one-shot job disappears once it has fired, a recurring one stays until deleted, missing from
   `CronList`, or 30 days old.
 
-A closed session disappears with its tasks and cron jobs.
+A closed session disappears with its tasks and cron jobs. A session shows up on its first hook event or, with
+**Auto-detect running sessions** on (Settings > Task monitor, on by default), as soon as its transcript
+(`<config dir>/projects/<project>/<session-id>.jsonl`) is written, so sessions already running when the monitor
+starts appear on their next write.
 
 - **Turning it on edits your Claude Code user settings** (`~/.claude/settings.json`, or
   `%CLAUDE_CONFIG_DIR%\settings.json`): it adds `http` hooks for `SessionEnd`, `UserPromptSubmit`, `SubagentStart`, `SubagentStop`,

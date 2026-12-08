@@ -85,6 +85,7 @@ public sealed class App : Application
             TaskRegistry registry = new(TimeProvider.System);
             _taskMonitor = new TaskMonitorController(_config, registry, new HookEventParser(_log),
                 new TranscriptWatcher(registry, TimeProvider.System, _log, TimeSpan.FromMinutes(30)),
+                new SessionDiscoveryWatcher(registry, TimeProvider.System, _log, SessionDiscoveryWatcher.DefaultProjectsDir),
                 new ClaudeHookInstaller(ClaudeHookInstaller.DefaultSettingsPath, _log), TimeProvider.System, Dispatcher, _log);
             TaskMonitorController taskMonitor = _taskMonitor;
             _mcpServer = new McpHttpServer(new McpRequestHandler(_usage, registry, () => taskMonitor.IsEnabled,

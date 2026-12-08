@@ -53,6 +53,7 @@ public sealed partial class TranscriptWatcher : IDisposable
     /// <summary>Sessions whose transcript was scanned once for its title (the initial tail read may miss it).</summary>
     private readonly HashSet<string> _titleResolved = new(StringComparer.Ordinal);
     private ITimer? _timer;
+    private TimeSpan _interval;
     /// <summary>Set by <see cref="Stop"/>: a pass already queued on the timer must not touch the cleared state.</summary>
     private volatile bool _stopped;
 
@@ -70,6 +71,7 @@ public sealed partial class TranscriptWatcher : IDisposable
     {
         Stop();
         _stopped = false;
+        _interval = interval;
         _timer = _time.CreateTimer(_ => PollSafe(), null, interval, interval);
     }
 
@@ -83,6 +85,18 @@ public sealed partial class TranscriptWatcher : IDisposable
             _files.Clear();
             _launchResolved.Clear();
             _titleResolved.Clear();
+        }
+    }
+
+    /// <summary>Moves the next pass to <paramref name="delay"/> from now (then the usual interval); several calls in a row debounce. No-op when stopped.</summary>
+    public void PollSoon(TimeSpan delay)
+    {
+        try
+        {
+            _timer?.Change(delay, _interval);
+        }
+        catch (ObjectDisposedException)
+        {
         }
     }
 

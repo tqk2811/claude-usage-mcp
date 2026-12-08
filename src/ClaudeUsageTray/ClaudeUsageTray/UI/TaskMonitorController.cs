@@ -23,11 +23,14 @@ namespace ClaudeUsageTray.UI;
 public sealed class TaskMonitorController : IDisposable
 {
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(2);
+    /// <summary>Delay of the transcript pass after a session is discovered; a burst of discoveries shares one pass.</summary>
+    private static readonly TimeSpan DiscoveryPollDelay = TimeSpan.FromMilliseconds(300);
 
     private readonly AppConfig _config;
     private readonly TaskRegistry _registry;
     private readonly HookEventParser _parser;
     private readonly TranscriptWatcher _watcher;
+    private readonly SessionDiscoveryWatcher _discovery;
     private readonly ClaudeHookInstaller _installer;
     private readonly TimeProvider _time;
     private readonly Dispatcher _dispatcher;
@@ -41,12 +44,13 @@ public sealed class TaskMonitorController : IDisposable
     private volatile bool _active;
 
     public TaskMonitorController(AppConfig config, TaskRegistry registry, HookEventParser parser, TranscriptWatcher watcher,
-        ClaudeHookInstaller installer, TimeProvider time, Dispatcher dispatcher, FileLogger log)
+        SessionDiscoveryWatcher discovery, ClaudeHookInstaller installer, TimeProvider time, Dispatcher dispatcher, FileLogger log)
     {
         _config = config;
         _registry = registry;
         _parser = parser;
         _watcher = watcher;
+        _discovery = discovery;
         _installer = installer;
         _time = time;
         _dispatcher = dispatcher;
@@ -59,6 +63,7 @@ public sealed class TaskMonitorController : IDisposable
     {
         _config.Changed += OnConfigChanged;
         _registry.Changed += OnRegistryChanged;
+        _discovery.SessionDiscovered += OnSessionDiscovered;
         LocalizationManager.Instance.CultureChanged += OnCultureChanged;
         if (!_config.Current.TaskMonitorEnabled)
             RemoveStaleHooks();
@@ -69,7 +74,9 @@ public sealed class TaskMonitorController : IDisposable
     {
         _config.Changed -= OnConfigChanged;
         _registry.Changed -= OnRegistryChanged;
+        _discovery.SessionDiscovered -= OnSessionDiscovered;
         LocalizationManager.Instance.CultureChanged -= OnCultureChanged;
+        _discovery.Stop();
         _watcher.Stop();
         _window?.CloseForGood();
         _window = null;
@@ -161,6 +168,7 @@ public sealed class TaskMonitorController : IDisposable
                     _viewModel.ActivitySource = config.AgentActivitySource;
                 UpdateVisibility();
             }
+            ApplyDiscovery(config.TaskDiscoveryEnabled);
             ShowHookError();
             return;
         }
@@ -168,6 +176,7 @@ public sealed class TaskMonitorController : IDisposable
         if (!_active && _hookUrl is null)
             return;
         _active = false;
+        _discovery.Stop();
         _watcher.Stop();
         _registry.Clear();
         CloseWindow();
@@ -183,6 +192,18 @@ public sealed class TaskMonitorController : IDisposable
         _hookUrl = null;
         _hookError = null;
     }
+
+    /// <summary>The discovery watcher runs only while the monitor is on and <see cref="ConfigData.TaskDiscoveryEnabled"/>.</summary>
+    private void ApplyDiscovery(bool enabled)
+    {
+        if (enabled && _active)
+            _discovery.Start();
+        else
+            _discovery.Stop();
+    }
+
+    /// <summary>Thread-pool thread: read the new session's transcript soon instead of at the next 2 s tick.</summary>
+    private void OnSessionDiscovered(object? sender, EventArgs e) => _watcher.PollSoon(DiscoveryPollDelay);
 
     private void ShowHookError()
     {

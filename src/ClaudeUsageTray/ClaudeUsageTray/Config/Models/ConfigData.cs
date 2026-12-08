@@ -79,6 +79,12 @@ public sealed record ConfigData
     public bool McpTasksToolEnabled { get; set; } = true;
 
     /// <summary>
+    /// While the task monitor is on, a session is added as soon as its transcript is written, without waiting for its
+    /// next hook (sessions already running when the monitor starts). On by default (also for older configs).
+    /// </summary>
+    public bool TaskDiscoveryEnabled { get; set; } = true;
+
+    /// <summary>
     /// Master switch of the usage feature: polling, usage tray icons and the usage MCP tools (<c>get_usage</c>,
     /// <c>set_tray_icons</c>). Off: no fetch at all and the tray shows only the app icon. On by default.
     /// </summary>
