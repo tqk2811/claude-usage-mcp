@@ -172,4 +172,28 @@ public sealed class SessionDiscoveryWatcherTests : IDisposable
         _watcher.Stop();
         Assert.False(_watcher.IsRunning);
     }
+
+    [Fact]
+    public void OnFileWritten_MetaFinished_CompletesListedAgent()
+    {
+        string path = WriteAgent("a1", BackgroundMeta);
+        Assert.True(_watcher.OnFileWritten(path));
+        string meta = Path.ChangeExtension(path, ".meta.json");
+        Assert.False(_watcher.OnFileWritten(path)); // a transcript write of a listed agent does nothing
+        Assert.Single(_registry.GetSnapshot().Single().Tasks);
+
+        File.WriteAllText(meta, """{"description":"Do it","requestShape":"background","finished":true}""");
+        Assert.True(_watcher.OnFileWritten(meta));
+        Assert.Empty(_registry.GetSnapshot().Single().Tasks);
+        Assert.False(_watcher.OnFileWritten(path)); // its last writes do not bring it back
+        Assert.Empty(_registry.GetSnapshot().Single().Tasks);
+    }
+
+    [Fact]
+    public void OnFileWritten_MetaOfNewBackgroundAgent_AddsIt()
+    {
+        string path = WriteAgent("a1", BackgroundMeta);
+        Assert.True(_watcher.OnFileWritten(Path.ChangeExtension(path, ".meta.json")));
+        Assert.Equal("a1", Assert.Single(Assert.Single(_registry.GetSnapshot()).Tasks).Id);
+    }
 }

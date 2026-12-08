@@ -12,7 +12,10 @@ namespace ClaudeUsageTray.Tasks;
 /// does not know yet (<see cref="TaskRegistry.DiscoverSession"/>), so sessions already running when the monitor starts
 /// show up on their next write instead of their next hook. A write to a subagent transcript
 /// (<c>&lt;project&gt;\&lt;session-guid&gt;\subagents\agent-&lt;id&gt;.jsonl</c>) of a running background agent the registry
-/// misses (launched before the tray started) adds it (<see cref="TaskRegistry.DiscoverSubagent"/>). Other files are ignored.
+/// misses (launched before the tray started) adds it (<see cref="TaskRegistry.DiscoverSubagent"/>). A write to its
+/// <c>agent-&lt;id&gt;.meta.json</c> that says <c>finished</c> ends a listed agent (<see cref="TaskRegistry.CompleteTask"/>):
+/// Claude Code rewrites the meta when the agent ends, so a missed <c>&lt;task-notification&gt;</c> and <c>SubagentStop</c>
+/// do not keep it listed. Other files are ignored.
 /// A missing folder means no watcher; a watcher error is logged and the watcher is recreated.
 /// Owns its <see cref="FileSystemWatcher"/>; the registry is shared, not owned.
 /// </summary>
@@ -150,6 +153,14 @@ public sealed class SessionDiscoveryWatcher : IDisposable
     /// <summary>Handles one written file; public for tests. Returns whether a session or a subagent was added.</summary>
     public bool OnFileWritten(string path)
     {
+        if (path.EndsWith(MetaSuffix, StringComparison.OrdinalIgnoreCase))
+        {
+            string agentTranscript = path[..^MetaSuffix.Length] + ".jsonl";
+            if (!TryGetAgent(_projectsDir, agentTranscript, out string metaSession, out string metaAgent, out string metaTranscript))
+                return false;
+            return OnAgentMetaWritten(agentTranscript, metaSession, metaAgent)
+                   || OnAgentWritten(agentTranscript, metaSession, metaAgent, metaTranscript);
+        }
         if (TryGetAgent(_projectsDir, path, out string agentSession, out string agentId, out string sessionTranscript))
             return OnAgentWritten(path, agentSession, agentId, sessionTranscript);
         if (TryGetSessionId(_projectsDir, path) is not { } sessionId || _registry.Contains(sessionId))
@@ -159,6 +170,35 @@ public sealed class SessionDiscoveryWatcher : IDisposable
         _log?.Info($"Found session {sessionId} from its transcript");
         SessionDiscovered?.Invoke(this, EventArgs.Empty);
         return true;
+    }
+
+    private const string MetaSuffix = ".meta.json";
+
+    /// <summary>
+    /// A subagent meta file was written: when it says <c>finished</c>, ends the agent if it is listed (hook-added or
+    /// discovered: the meta is authoritative) and returns <c>true</c>. Otherwise <c>false</c>: the write may be the meta
+    /// of a new background agent, handled as a transcript write.
+    /// </summary>
+    private bool OnAgentMetaWritten(string agentTranscript, string sessionId, string agentId)
+    {
+        if (ReadAgentMeta(agentTranscript) is not { IsFinished: true })
+            return false;
+        IgnoreAgent(sessionId + "/" + agentId);
+        if (!_registry.HasTask(sessionId, agentId))
+            return true;
+        _log?.Info($"Agent {agentId} of session {sessionId} ended (meta finished)");
+        _registry.CompleteTask(sessionId, agentId);
+        return true;
+    }
+
+    private void IgnoreAgent(string key)
+    {
+        lock (_ignoredAgents)
+        {
+            if (_ignoredAgents.Count >= MaxIgnoredAgents)
+                _ignoredAgents.Clear();
+            _ignoredAgents.Add(key);
+        }
     }
 
     /// <summary>
@@ -181,12 +221,7 @@ public sealed class SessionDiscoveryWatcher : IDisposable
             return false; // not written yet (or an old Claude Code): background or not is unknown, try on the next write
         if (!meta.IsBackground || meta.IsFinished)
         {
-            lock (_ignoredAgents)
-            {
-                if (_ignoredAgents.Count >= MaxIgnoredAgents)
-                    _ignoredAgents.Clear();
-                _ignoredAgents.Add(key);
-            }
+            IgnoreAgent(key);
             return false;
         }
         bool sessionAdded = !_registry.Contains(sessionId) && _registry.DiscoverSession(sessionId, sessionTranscript, _time.GetUtcNow());
@@ -217,11 +252,13 @@ public sealed class SessionDiscoveryWatcher : IDisposable
         }
         try
         {
-            FileSystemWatcher watcher = new(_projectsDir, "*.jsonl")
+            FileSystemWatcher watcher = new(_projectsDir)
             {
                 IncludeSubdirectories = true,
                 NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size,
             };
+            watcher.Filters.Add("*.jsonl");
+            watcher.Filters.Add("*" + MetaSuffix);
             watcher.Changed += OnEvent;
             watcher.Created += OnEvent;
             watcher.Renamed += OnEvent;

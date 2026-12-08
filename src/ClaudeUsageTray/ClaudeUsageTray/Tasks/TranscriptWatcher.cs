@@ -319,13 +319,39 @@ public sealed partial class TranscriptWatcher : IDisposable
 
     private static string AgentKey(string sessionId, string agentId) => sessionId + "/" + agentId;
 
+    /// <summary>
+    /// A discovered session whose last decisive transcript line says nothing but whose transcript was written this
+    /// recently counts as running: the write that discovered it is the turn going on.
+    /// </summary>
+    public static readonly TimeSpan DiscoveredActiveWindow = TimeSpan.FromSeconds(30);
+
+    /// <summary>How often the meta file of a subagent whose transcript did not grow is read for <c>finished</c>.</summary>
+    public static readonly TimeSpan AgentMetaCheckInterval = TimeSpan.FromSeconds(30);
+
     private void PollFile(string sessionId, string path)
     {
         FileInfo info = new(path);
         if (!info.Exists)
             return;
-        _registry.Touch(sessionId, new DateTimeOffset(info.LastWriteTimeUtc, TimeSpan.Zero));
-        ReadAppended(sessionId, path, info, line => ProcessMainLine(sessionId, line));
+        DateTimeOffset written = new(info.LastWriteTimeUtc, TimeSpan.Zero);
+        _registry.Touch(sessionId, written);
+        // First sight of a discovered session (tail read): its turn-start line is usually older than the tail, so
+        // the state comes from the newest decisive line of the tail (InferMainState never overrides a hook state).
+        bool infer = (!_files.TryGetValue(sessionId, out FileState? known) || known.Path != path)
+                     && _registry.NeedsInferredMainState(sessionId);
+        (MainSessionState State, DateTimeOffset At)? latest = null;
+        ReadAppended(sessionId, path, info, line =>
+        {
+            ProcessMainLine(sessionId, line);
+            if (infer && ParseMainState(line) is { } parsed)
+                latest = parsed;
+        });
+        if (!infer)
+            return;
+        if (latest is { } found)
+            _registry.InferMainState(sessionId, found.State, found.At);
+        else if (_time.GetUtcNow() - written <= DiscoveredActiveWindow)
+            _registry.InferMainState(sessionId, MainSessionState.Running, written);
     }
 
     private void PollAgentFile(string sessionId, string agentId, string path)
@@ -333,7 +359,23 @@ public sealed partial class TranscriptWatcher : IDisposable
         FileInfo info = new(path);
         if (!info.Exists)
             return;
-        ReadAppended(AgentKey(sessionId, agentId), path, info, line =>
+        string key = AgentKey(sessionId, agentId);
+        if (_files.TryGetValue(key, out FileState? known) && known.Path == path && known.Offset == info.Length)
+        {
+            // Idle transcript: the meta file says whether the agent ended (a missed task-notification and
+            // SubagentStop would otherwise keep it listed until the stale timeout). Read it now and then only.
+            DateTimeOffset now = _time.GetUtcNow();
+            if (now - known.MetaCheckedAt < AgentMetaCheckInterval)
+                return;
+            known.MetaCheckedAt = now;
+            if (SessionDiscoveryWatcher.ReadAgentMeta(path) is { IsFinished: true })
+            {
+                _log?.Info($"Agent {agentId} ended (meta finished)");
+                _registry.CompleteTask(sessionId, agentId);
+            }
+            return;
+        }
+        ReadAppended(key, path, info, line =>
         {
             if (ParseContextTokens(line, sidechain: true) is long tokens)
                 _registry.SetTaskContextTokens(sessionId, agentId, tokens);
@@ -514,6 +556,51 @@ public sealed partial class TranscriptWatcher : IDisposable
 
     private const string InterruptMarker = "[Request interrupted by user";
 
+    /// <summary>
+    /// Main turn state told by one main-conversation line (not a sidechain), with its <c>timestamp</c>:
+    /// an <c>assistant</c> line with <c>stop_reason</c> <c>end_turn</c>/<c>stop_sequence</c> means waiting, any other
+    /// assistant line running; a user interrupt means waiting; a user prompt or tool result means running. Meta user
+    /// lines (<c>isMeta</c>, compact summary, local slash commands) and every other line tell nothing: <c>null</c>.
+    /// </summary>
+    public static (MainSessionState State, DateTimeOffset At)? ParseMainState(string line)
+    {
+        if (!line.Contains("\"assistant\"", StringComparison.Ordinal) && !line.Contains("\"user\"", StringComparison.Ordinal))
+            return null;
+        JsonObject? root;
+        try
+        {
+            root = JsonNode.Parse(line) as JsonObject;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+        if (root is null || root.GetBool("isSidechain") || root["message"] is not JsonObject message)
+            return null;
+        MainSessionState state;
+        switch (root.GetString("type"))
+        {
+            case "assistant":
+                state = message.GetString("stop_reason") is "end_turn" or "stop_sequence" ? MainSessionState.Waiting : MainSessionState.Running;
+                break;
+            case "user" when root.GetBool("isMeta") || root.GetBool("isCompactSummary"):
+                return null;
+            case "user" when IsInterrupt(root):
+                state = MainSessionState.Waiting;
+                break;
+            case "user":
+                if (message["content"] is JsonValue value && value.TryGetValue(out string? text)
+                    && (text.StartsWith("<local-command", StringComparison.Ordinal) || text.StartsWith("<command-", StringComparison.Ordinal)))
+                    return null; // a local slash command (/compact, /model...): no model turn
+                state = MainSessionState.Running;
+                break;
+            default:
+                return null;
+        }
+        return DateTimeOffset.TryParse(root.GetString("timestamp"), CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal, out DateTimeOffset at) ? (state, at) : null;
+    }
+
     /// <summary>Assistant message or user interrupt of the main conversation (not a sidechain); <c>null</c> for any other line.</summary>
     public static MainLine? ParseMainLine(string line)
     {
@@ -652,5 +739,8 @@ public sealed partial class TranscriptWatcher : IDisposable
 
         /// <summary>Started in the middle of a line (tail read or dropped long line): ignore up to the next newline.</summary>
         public bool SkipToNewline { get; set; }
+
+        /// <summary>Last read of a subagent's meta file for <c>finished</c> (subagent transcripts only).</summary>
+        public DateTimeOffset MetaCheckedAt { get; set; } = DateTimeOffset.MinValue;
     }
 }

@@ -270,10 +270,45 @@ public sealed class TaskRegistry
                 _ended.Remove(old);
             if (_ended.ContainsKey(sessionId))
                 return false; // Claude Code may still append to the transcript just after SessionEnd
-            _sessions.Add(sessionId, new SessionState(sessionId, _nextOrder++) { TranscriptPath = transcriptPath, LastActivity = at });
+            _sessions.Add(sessionId, new SessionState(sessionId, _nextOrder++) { TranscriptPath = transcriptPath, LastActivity = at, Discovered = true });
         }
         Changed?.Invoke(this, EventArgs.Empty);
         return true;
+    }
+
+    /// <summary>
+    /// Whether the session was added by <see cref="DiscoverSession"/> and its main state is still
+    /// <see cref="MainSessionState.Unknown"/> (no hook told it yet): the transcript should tell it (<see cref="InferMainState"/>).
+    /// </summary>
+    public bool NeedsInferredMainState(string sessionId)
+    {
+        lock (_lock)
+            return _sessions.TryGetValue(sessionId, out SessionState? session) && session.Discovered
+                   && session.MainState == MainSessionState.Unknown;
+    }
+
+    /// <summary>
+    /// Main state of a discovered session read from its transcript (<paramref name="since"/>: transcript time of the line
+    /// that told it). Only sets a session still <see cref="MainSessionState.Unknown"/>: a state set by hooks wins.
+    /// </summary>
+    public void InferMainState(string sessionId, MainSessionState state, DateTimeOffset since)
+    {
+        bool changed = false;
+        lock (_lock)
+        {
+            if (state != MainSessionState.Unknown && _sessions.TryGetValue(sessionId, out SessionState? session)
+                && session.MainState == MainSessionState.Unknown)
+                changed = session.SetMainState(state, since);
+        }
+        if (changed)
+            Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Whether the session lists a task with this id.</summary>
+    public bool HasTask(string sessionId, string taskId)
+    {
+        lock (_lock)
+            return _sessions.TryGetValue(sessionId, out SessionState? session) && session.Tasks.Any(x => x.Id == taskId);
     }
 
     /// <summary>
@@ -491,6 +526,9 @@ public sealed class TaskRegistry
         public bool LaunchCwdKnown { get; set; }
 
         public string? TranscriptPath { get; set; }
+
+        /// <summary>Added by <see cref="DiscoverSession"/> (transcript write), not by a hook.</summary>
+        public bool Discovered { get; init; }
 
         /// <summary>Latest <c>custom-title</c> (user rename); shown in preference to <see cref="AiTitle"/>.</summary>
         public string? CustomTitle { get; set; }

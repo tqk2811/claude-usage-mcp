@@ -477,4 +477,104 @@ public sealed class TranscriptWatcherTests : IDisposable
         _watcher.Poll();
         Assert.Null(_registry.GetSnapshot().Single().Title);
     }
+
+    private const string EndTurnLine = """{"type":"assistant","isSidechain":false,"timestamp":"2026-12-02T09:00:00.000Z","message":{"stop_reason":"end_turn","content":[{"type":"text","text":"done"}]}}""";
+    private const string ToolUseLine = """{"type":"assistant","isSidechain":false,"timestamp":"2026-12-02T09:00:00.000Z","message":{"stop_reason":"tool_use","content":[{"type":"tool_use","name":"Bash","input":{}}]}}""";
+    private const string ToolResultLine = """{"type":"user","isSidechain":false,"timestamp":"2026-12-02T09:00:01.000Z","message":{"content":[{"type":"tool_result","content":"ok"}]}}""";
+    private const string InterruptTextLine = """{"type":"user","isSidechain":false,"timestamp":"2026-12-02T09:00:02.000Z","message":{"content":[{"type":"text","text":"[Request interrupted by user]"}]}}""";
+    private const string TrailingLine = """{"type":"bridge-session","sessionId":"s"}""";
+
+    private void WriteDiscovered(string content, DateTimeOffset? writtenAt = null)
+    {
+        File.WriteAllText(_transcript, content, new UTF8Encoding(false));
+        File.SetLastWriteTimeUtc(_transcript, (writtenAt ?? _time.GetUtcNow() - TimeSpan.FromHours(1)).UtcDateTime);
+        Assert.True(_registry.DiscoverSession("s", _transcript, _time.GetUtcNow()));
+    }
+
+    [Theory]
+    [InlineData(EndTurnLine + "\n" + TrailingLine + "\n", MainSessionState.Waiting)]
+    [InlineData(EndTurnLine + "\n" + ToolUseLine + "\n" + TrailingLine + "\n", MainSessionState.Running)]
+    [InlineData(ToolUseLine + "\n" + ToolResultLine + "\n", MainSessionState.Running)]
+    [InlineData(ToolUseLine + "\n" + InterruptTextLine + "\n" + TrailingLine + "\n", MainSessionState.Waiting)]
+    public void Poll_DiscoveredSession_InfersMainStateFromLatestDecisiveLine(string content, MainSessionState expected)
+    {
+        WriteDiscovered(content);
+        _watcher.Poll();
+        Assert.Equal(expected, MainState());
+    }
+
+    [Fact]
+    public void Poll_DiscoveredSession_NoDecisiveLine_RunningOnlyWhenJustWritten()
+    {
+        WriteDiscovered(TrailingLine + "\n", _time.GetUtcNow());
+        _watcher.Poll();
+        Assert.Equal(MainSessionState.Running, MainState());
+
+        _registry.Clear();
+        _watcher.Stop();
+        WriteDiscovered(TrailingLine + "\n");
+        _watcher.Start(TimeSpan.FromHours(1));
+        _watcher.Poll();
+        Assert.Equal(MainSessionState.Unknown, MainState());
+    }
+
+    [Fact]
+    public void Poll_DiscoveredSession_HookStateWins()
+    {
+        WriteDiscovered(ToolUseLine + "\n");
+        _registry.Apply(new HookEvent { Kind = HookEventKind.Stop, SessionId = "s", TranscriptPath = _transcript });
+        _watcher.Poll();
+        Assert.Equal(MainSessionState.Waiting, MainState());
+    }
+
+    [Fact]
+    public void Poll_HookedSession_DoesNotInfer()
+    {
+        File.WriteAllText(_transcript, ToolUseLine + "\n");
+        StartTask("t1"); // a hook created the session: its state is left to hooks
+        _watcher.Poll();
+        Assert.Equal(MainSessionState.Unknown, MainState());
+    }
+
+    [Theory]
+    [InlineData("""{"type":"user","isSidechain":false,"isMeta":true,"timestamp":"2026-12-02T09:00:00Z","message":{"content":"x"}}""")]
+    [InlineData("""{"type":"user","isSidechain":false,"timestamp":"2026-12-02T09:00:00Z","message":{"content":"<command-name>/compact</command-name>"}}""")]
+    [InlineData("""{"type":"assistant","isSidechain":true,"timestamp":"2026-12-02T09:00:00Z","message":{"stop_reason":"end_turn","content":[]}}""")]
+    [InlineData(TrailingLine)]
+    public void ParseMainState_NonDecisiveLines_ReturnNull(string line) => Assert.Null(TranscriptWatcher.ParseMainState(line));
+
+    private string StartSubagentWithTranscript(string id)
+    {
+        _registry.Apply(new HookEvent
+        {
+            Kind = HookEventKind.TaskStarted,
+            SessionId = "s",
+            TranscriptPath = _transcript,
+            TaskId = id,
+            TaskKind = TaskKind.Subagent,
+            Description = "agent",
+        });
+        string agentPath = TranscriptWatcher.AgentTranscriptPath(_transcript, id)!;
+        Directory.CreateDirectory(Path.GetDirectoryName(agentPath)!);
+        File.WriteAllText(agentPath, UsageLine(true, FullUsage) + "\n");
+        return agentPath;
+    }
+
+    [Fact]
+    public void Poll_IdleSubagentWhoseMetaSaysFinished_IsCompleted()
+    {
+        string agentPath = StartSubagentWithTranscript("a1");
+        string meta = Path.ChangeExtension(agentPath, ".meta.json");
+        File.WriteAllText(meta, """{"requestShape":"background"}""");
+        _watcher.Poll();
+        _watcher.Poll();
+        Assert.Equal(["a1"], TaskIds()); // not finished
+
+        File.WriteAllText(meta, """{"requestShape":"background","finished":true}""");
+        _watcher.Poll();
+        Assert.Equal(["a1"], TaskIds()); // meta read at most every AgentMetaCheckInterval
+        _time.Advance(TranscriptWatcher.AgentMetaCheckInterval);
+        _watcher.Poll();
+        Assert.Empty(TaskIds());
+    }
 }
