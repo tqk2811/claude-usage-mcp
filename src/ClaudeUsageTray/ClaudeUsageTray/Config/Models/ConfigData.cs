@@ -69,6 +69,12 @@ public sealed record ConfigData
     /// <summary>Port of the MCP HTTP server (<c>http://127.0.0.1:&lt;port&gt;/mcp</c>) the tray runs.</summary>
     public int McpPort { get; set; } = DefaultMcpPort;
 
+    /// <summary>The MCP server offers <c>set_tray_icons</c> (read/change the tray icon look); off by default.</summary>
+    public bool McpTrayIconsToolEnabled { get; set; }
+
+    /// <summary>The MCP server offers <c>set_task_monitor</c> (read/change the task monitor settings); off by default.</summary>
+    public bool McpTaskMonitorToolEnabled { get; set; }
+
     /// <summary>Task monitor window shown and Claude Code hooks installed in <c>~/.claude/settings.json</c>.</summary>
     public bool TaskMonitorEnabled { get; set; }
 

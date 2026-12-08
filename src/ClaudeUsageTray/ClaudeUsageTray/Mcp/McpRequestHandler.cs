@@ -28,15 +28,19 @@ public sealed class McpRequestHandler
     private readonly TaskRegistry? _tasks;
     private readonly Func<bool> _isTaskMonitorEnabled;
     private readonly TimeProvider _time;
+    private readonly McpSettingsTools? _settings;
 
     /// <param name="tasks">Source of <c>get_tasks</c>; <c>null</c> hides the tool.</param>
     /// <param name="isTaskMonitorEnabled">Whether the Task monitor is on; <c>get_tasks</c> returns an error while off. Default: always on.</param>
-    public McpRequestHandler(UsageProvider usage, TaskRegistry? tasks = null, Func<bool>? isTaskMonitorEnabled = null, TimeProvider? time = null)
+    /// <param name="settings">Settings tools (<c>set_tray_icons</c>, <c>set_task_monitor</c>), each offered only while its switch is on; <c>null</c> hides both.</param>
+    public McpRequestHandler(UsageProvider usage, TaskRegistry? tasks = null, Func<bool>? isTaskMonitorEnabled = null, TimeProvider? time = null,
+        McpSettingsTools? settings = null)
     {
         _usage = usage;
         _tasks = tasks;
         _isTaskMonitorEnabled = isTaskMonitorEnabled ?? (() => true);
         _time = time ?? TimeProvider.System;
+        _settings = settings;
     }
 
     /// <summary>The response to a body that is not valid JSON.</summary>
@@ -104,6 +108,9 @@ public sealed class McpRequestHandler
     {
         if (name == "get_tasks" && _tasks is not null)
             return CallGetTasks(args);
+        // Switch read per call: a disabled settings tool is as unknown as a misspelled one.
+        if (_settings?.TryCall(name, args) is JsonObject settingsResult)
+            return settingsResult;
         if (name != "get_usage")
             throw new JsonRpcException(-32602, $"Unknown tool: {name ?? "undefined"}");
         try
@@ -140,6 +147,9 @@ public sealed class McpRequestHandler
         // Listed even while the monitor is off: clients cache tools/list at connect time; the call reports the state.
         if (_tasks is not null)
             list.Add(BuildTasksTool());
+        // Unlike get_tasks these are left out while switched off: off means the client must not be able to change settings.
+        foreach (JsonObject tool in _settings?.BuildEnabledTools() ?? [])
+            list.Add(tool);
         return list;
     }
 

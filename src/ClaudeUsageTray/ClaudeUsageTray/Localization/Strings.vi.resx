@@ -118,4 +118,8 @@ Dùng cài đặt mặc định.</value></data>
   <data name="TaskMonitorHooksFailed" xml:space="preserve"><value>Không cài được hook Claude Code: {0}</value></data>
   <data name="TaskMonitorSettingsFailed" xml:space="preserve"><value>Không cập nhật được cài đặt Claude Code {0}:
 {1}</value></data>
+  <data name="McpToolsHeader" xml:space="preserve"><value>Công cụ MCP</value></data>
+  <data name="McpTrayIconsTool" xml:space="preserve"><value>set_tray_icons: cho Claude đọc và đổi cài đặt biểu tượng khay</value></data>
+  <data name="McpTaskMonitorTool" xml:space="preserve"><value>set_task_monitor: cho Claude đọc và đổi cài đặt Task monitor (kể cả bật/tắt)</value></data>
+  <data name="McpToolsReconnectHint" xml:space="preserve"><value>MCP client đọc danh sách công cụ lúc kết nối: đổi các mục này xong thì kết nối lại client (vd /mcp rồi reconnect, hoặc khởi động lại Claude Code).</value></data>
 </root>

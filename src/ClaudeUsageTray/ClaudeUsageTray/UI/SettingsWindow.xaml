@@ -394,6 +394,16 @@
                                      MaxHeight="160" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0" Visibility="Collapsed" />
                         </StackPanel>
                     </Border>
+                    <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1" CornerRadius="8" Padding="16,12" Margin="0,8,0,0">
+                        <StackPanel>
+                            <TextBlock Text="{loc:Tr McpToolsHeader}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8" />
+                            <CheckBox x:Name="McpTrayIconsToolBox" Content="{loc:Tr McpTrayIconsTool}" Click="OnMcpToolSwitchClick" Margin="0,0,0,4" />
+                            <CheckBox x:Name="McpTaskMonitorToolBox" Content="{loc:Tr McpTaskMonitorTool}" Click="OnMcpToolSwitchClick" Margin="0,0,0,8" />
+                            <TextBlock Text="{loc:Tr McpToolsReconnectHint}" FontSize="12" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
             </ScrollViewer>
 

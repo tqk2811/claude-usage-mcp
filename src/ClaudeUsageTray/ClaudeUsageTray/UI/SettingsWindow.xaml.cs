@@ -70,6 +70,7 @@ public partial class SettingsWindow : FluentWindow
         McpPortBox.Value = config.Current.McpPort;
         TaskMonitorToggle.IsChecked = config.Current.TaskMonitorEnabled;
         ShowOverlaySettings(config.Current);
+        ShowMcpToolSwitches(config.Current);
         _loading = false;
 
         _controller.Updated += OnUsageUpdated;
@@ -115,8 +116,22 @@ public partial class SettingsWindow : FluentWindow
     {
         TaskMonitorToggle.IsChecked = _config.Current.TaskMonitorEnabled;
         ShowOverlaySettings(_config.Current);
+        ShowMcpToolSwitches(_config.Current);
         ShowIconOrder();
     }
+
+    private void ShowMcpToolSwitches(Config.Models.ConfigData data)
+    {
+        McpTrayIconsToolBox.IsChecked = data.McpTrayIconsToolEnabled;
+        McpTaskMonitorToolBox.IsChecked = data.McpTaskMonitorToolEnabled;
+    }
+
+    private void OnMcpToolSwitchClick(object sender, RoutedEventArgs e)
+        => TrySave(c => c with
+        {
+            McpTrayIconsToolEnabled = McpTrayIconsToolBox.IsChecked == true,
+            McpTaskMonitorToolEnabled = McpTaskMonitorToolBox.IsChecked == true,
+        });
 
     /// <summary>Also follows icon visibility (hidden icons are dimmed in the strip).</summary>
     private void ShowIconOrder()

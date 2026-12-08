@@ -87,7 +87,8 @@ public sealed class App : Application
                 new TranscriptWatcher(registry, TimeProvider.System, _log, TimeSpan.FromMinutes(30)),
                 new ClaudeHookInstaller(ClaudeHookInstaller.DefaultSettingsPath, _log), TimeProvider.System, Dispatcher, _log);
             TaskMonitorController taskMonitor = _taskMonitor;
-            _mcpServer = new McpHttpServer(new McpRequestHandler(_usage, registry, () => taskMonitor.IsEnabled), taskMonitor.OnHookBody, _log);
+            _mcpServer = new McpHttpServer(new McpRequestHandler(_usage, registry, () => taskMonitor.IsEnabled,
+                settings: new McpSettingsTools(_config, action => Dispatcher.Invoke(action))), taskMonitor.OnHookBody, _log);
             _mcpServer.Start(_config.Current.McpPort);
             _config.Changed += OnConfigChanged;
             _host = new TrayIconHost(ShowSettings, () => _controller?.RefreshNow(), taskMonitor.Toggle, () => taskMonitor.IsEnabled, ExitApp);

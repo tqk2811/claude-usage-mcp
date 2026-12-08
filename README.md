@@ -26,6 +26,8 @@ e.g. `weekly_fable` labelled `Weekly (Fable)`; utilization is `percent_precise` 
 
 `get_tasks` (tray HTTP server only; the Node stdio server does not have it) — running subagents and background tasks of open Claude Code sessions, from the Task monitor: per session the main state, context tokens, and per task kind, model, elapsed seconds, context tokens and last activity. Args: `cwd` (only sessions in that directory), `session_id`, `include_crons` (also list cron jobs). Always listed, but only works while the Task monitor is on (tray menu or Settings); otherwise a call returns an error.
 
+`set_tray_icons` and `set_task_monitor` (tray HTTP server only, off by default) let Claude read and change settings. Called without arguments they return the current values; with arguments they change only the given fields and return the new values (invalid input changes nothing and returns an error). `set_tray_icons`: per icon (`session`, `weekly`, `fable`) `visible`, `low_threshold`, `high_threshold`, `low_color`, `mid_color`, `high_color`, `background_color`, plus `font_family`, `font_bold`, `icon_order`, `refresh_seconds`. `set_task_monitor`: `enabled` (also installs/removes the hooks, like the Settings switch), opacities, font size, background/text mode and color, `activity_source`, `click_through`, `auto_hide`, `auto_height`, `width`, `height`. Turn each on under Settings > MCP > MCP tools; a tool that is off is not listed and calling it fails as an unknown tool. Clients read the tool list when they connect, so reconnect the client (`/mcp` then reconnect, or restart Claude Code) after toggling.
+
 ## Cache & concurrency
 
 All server processes (one per Claude Code session) share a 30s cache file and a lock file in

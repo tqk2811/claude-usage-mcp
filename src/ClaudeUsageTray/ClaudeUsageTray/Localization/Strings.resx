@@ -118,4 +118,8 @@ Starting with default settings.</value></data>
   <data name="TaskMonitorHooksFailed" xml:space="preserve"><value>Could not install the Claude Code hooks: {0}</value></data>
   <data name="TaskMonitorSettingsFailed" xml:space="preserve"><value>Could not update the Claude Code settings {0}:
 {1}</value></data>
+  <data name="McpToolsHeader" xml:space="preserve"><value>MCP tools</value></data>
+  <data name="McpTrayIconsTool" xml:space="preserve"><value>set_tray_icons: let Claude read and change the tray icon settings</value></data>
+  <data name="McpTaskMonitorTool" xml:space="preserve"><value>set_task_monitor: let Claude read and change the Task monitor settings (including turning it on or off)</value></data>
+  <data name="McpToolsReconnectHint" xml:space="preserve"><value>MCP clients read the tool list when they connect: after changing these, reconnect the client (for example /mcp then reconnect, or restart Claude Code).</value></data>
 </root>
