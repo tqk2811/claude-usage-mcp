@@ -528,10 +528,21 @@ public sealed class TranscriptWatcherTests : IDisposable
     }
 
     [Fact]
-    public void Poll_HookedSession_DoesNotInfer()
+    public void Poll_SessionCreatedByToolHook_InfersMainStateFromTail()
     {
-        File.WriteAllText(_transcript, ToolUseLine + "\n");
-        StartTask("t1"); // a hook created the session: its state is left to hooks
+        // After a tray restart the next tool hook creates the session before any transcript write is seen.
+        File.WriteAllText(_transcript, EndTurnLine + "\n" + ToolUseLine + "\n");
+        StartTask("t1");
+        _watcher.Poll();
+        Assert.Equal(MainSessionState.Running, MainState());
+    }
+
+    [Fact]
+    public void Poll_HookedSession_NoDecisiveLine_JustWritten_StaysUnknown()
+    {
+        File.WriteAllText(_transcript, TrailingLine + "\n");
+        File.SetLastWriteTimeUtc(_transcript, _time.GetUtcNow().UtcDateTime);
+        StartTask("t1"); // a fresh hooked session may be idle: no "just written" fallback
         _watcher.Poll();
         Assert.Equal(MainSessionState.Unknown, MainState());
     }

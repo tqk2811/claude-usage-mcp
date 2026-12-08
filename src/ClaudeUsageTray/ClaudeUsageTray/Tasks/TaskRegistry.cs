@@ -277,14 +277,18 @@ public sealed class TaskRegistry
     }
 
     /// <summary>
-    /// Whether the session was added by <see cref="DiscoverSession"/> and its main state is still
-    /// <see cref="MainSessionState.Unknown"/> (no hook told it yet): the transcript should tell it (<see cref="InferMainState"/>).
+    /// Whether the session's main state is still <see cref="MainSessionState.Unknown"/> (no prompt or <c>Stop</c> hook
+    /// told it yet, e.g. created by a tool hook after a tray restart): the transcript should tell it (<see cref="InferMainState"/>).
+    /// <paramref name="discovered"/>: the session was added by <see cref="DiscoverSession"/> (a transcript write).
     /// </summary>
-    public bool NeedsInferredMainState(string sessionId)
+    public bool NeedsInferredMainState(string sessionId, out bool discovered)
     {
         lock (_lock)
-            return _sessions.TryGetValue(sessionId, out SessionState? session) && session.Discovered
-                   && session.MainState == MainSessionState.Unknown;
+        {
+            bool found = _sessions.TryGetValue(sessionId, out SessionState? session);
+            discovered = found && session!.Discovered;
+            return found && session!.MainState == MainSessionState.Unknown;
+        }
     }
 
     /// <summary>

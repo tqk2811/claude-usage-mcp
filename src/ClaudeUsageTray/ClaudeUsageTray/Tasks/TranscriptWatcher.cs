@@ -335,10 +335,11 @@ public sealed partial class TranscriptWatcher : IDisposable
             return;
         DateTimeOffset written = new(info.LastWriteTimeUtc, TimeSpan.Zero);
         _registry.Touch(sessionId, written);
-        // First sight of a discovered session (tail read): its turn-start line is usually older than the tail, so
+        // First sight of a session still Unknown (tail read, e.g. after a tray restart): its turn-start line is usually older than the tail, so
         // the state comes from the newest decisive line of the tail (InferMainState never overrides a hook state).
+        bool discovered = false;
         bool infer = (!_files.TryGetValue(sessionId, out FileState? known) || known.Path != path)
-                     && _registry.NeedsInferredMainState(sessionId);
+                     && _registry.NeedsInferredMainState(sessionId, out discovered);
         (MainSessionState State, DateTimeOffset At)? latest = null;
         ReadAppended(sessionId, path, info, line =>
         {
@@ -350,7 +351,7 @@ public sealed partial class TranscriptWatcher : IDisposable
             return;
         if (latest is { } found)
             _registry.InferMainState(sessionId, found.State, found.At);
-        else if (_time.GetUtcNow() - written <= DiscoveredActiveWindow)
+        else if (discovered && _time.GetUtcNow() - written <= DiscoveredActiveWindow) // a fresh hooked session may be idle
             _registry.InferMainState(sessionId, MainSessionState.Running, written);
     }
 
