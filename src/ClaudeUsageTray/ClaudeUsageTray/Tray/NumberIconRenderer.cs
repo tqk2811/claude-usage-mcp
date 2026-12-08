@@ -134,6 +134,19 @@ public sealed class NumberIconRenderer
             DestroyIcon(icon);
     }
 
+    /// <summary>The exe's own icon (<c>Assets/app.ico</c>) at <paramref name="size"/> px; the caller owns it. <c>IntPtr.Zero</c> when it cannot be read.</summary>
+    public static IntPtr LoadAppIcon(int size)
+    {
+        string? exe = Environment.ProcessPath;
+        if (exe is null)
+            return IntPtr.Zero;
+        // Low word = size of the "large" icon; the small one is not requested.
+        return SHDefExtractIcon(exe, 0, 0, out IntPtr icon, IntPtr.Zero, (uint)size) == 0 ? icon : IntPtr.Zero;
+    }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, EntryPoint = "SHDefExtractIconW")]
+    private static extern int SHDefExtractIcon(string pszIconFile, int iIndex, uint uFlags, out IntPtr phiconLarge, IntPtr phiconSmall, uint nIconSize);
+
     private static Ink FindInk(ReadOnlySpan<byte> mask, int width, int height)
     {
         int left = int.MaxValue, top = int.MaxValue, right = -1, bottom = -1;

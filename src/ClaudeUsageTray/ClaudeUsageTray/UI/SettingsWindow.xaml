@@ -249,6 +249,21 @@
             <ScrollViewer x:Name="UsagePanel" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed">
                 <StackPanel Margin="24,0,40,32" MaxWidth="1000">
                     <TextBlock Text="{loc:Tr NavUsage}" FontSize="28" FontWeight="SemiBold" Margin="0,0,0,20" />
+                    <ui:CardControl Margin="0,0,0,12">
+                        <ui:CardControl.Icon>
+                            <ui:SymbolIcon Symbol="Power24" />
+                        </ui:CardControl.Icon>
+                        <ui:CardControl.Header>
+                            <StackPanel>
+                                <TextBlock Text="{loc:Tr NavUsage}" FontSize="14" />
+                                <TextBlock Text="{loc:Tr UsageEnabledDescription}" FontSize="12" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                        </ui:CardControl.Header>
+                        <ui:ToggleSwitch x:Name="UsageEnabledToggle" Click="OnUsageEnabledClick"
+                                         AutomationProperties.Name="{loc:Tr NavUsage}" />
+                    </ui:CardControl>
+                    <StackPanel x:Name="UsageContent">
                     <ui:CardControl Margin="0,0,0,4">
                         <ui:CardControl.Icon>
                             <ui:SymbolIcon Symbol="DataUsage24" />
@@ -311,6 +326,7 @@
                         <ui:NumberBox x:Name="IntervalBox" Width="150" Minimum="30" Maximum="86400" SmallChange="30" MaxDecimalPlaces="0"
                                       ValueChanged="OnIntervalChanged" />
                     </ui:CardControl>
+                    </StackPanel>
                 </StackPanel>
             </ScrollViewer>
 
@@ -398,6 +414,7 @@
                             BorderThickness="1" CornerRadius="8" Padding="16,12" Margin="0,8,0,0">
                         <StackPanel>
                             <TextBlock Text="{loc:Tr McpToolsHeader}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8" />
+                            <CheckBox x:Name="McpTasksToolBox" Content="{loc:Tr McpTasksTool}" Click="OnMcpToolSwitchClick" Margin="0,0,0,4" />
                             <CheckBox x:Name="McpTrayIconsToolBox" Content="{loc:Tr McpTrayIconsTool}" Click="OnMcpToolSwitchClick" Margin="0,0,0,4" />
                             <CheckBox x:Name="McpTaskMonitorToolBox" Content="{loc:Tr McpTaskMonitorTool}" Click="OnMcpToolSwitchClick" Margin="0,0,0,8" />
                             <TextBlock Text="{loc:Tr McpToolsReconnectHint}" FontSize="12" TextWrapping="Wrap"

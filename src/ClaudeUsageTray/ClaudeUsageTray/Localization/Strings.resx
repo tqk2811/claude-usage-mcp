@@ -120,6 +120,8 @@ Starting with default settings.</value></data>
 {1}</value></data>
   <data name="McpToolsHeader" xml:space="preserve"><value>MCP tools</value></data>
   <data name="McpTrayIconsTool" xml:space="preserve"><value>set_tray_icons: let Claude read and change the tray icon settings</value></data>
+  <data name="McpTasksTool" xml:space="preserve"><value>get_tasks: let Claude read the monitored tasks</value></data>
+  <data name="UsageEnabledDescription" xml:space="preserve"><value>Polls the 5-hour and weekly usage and shows it in tray icons. Off: nothing is fetched, the tray shows only the app icon and get_usage / set_tray_icons are not offered over MCP.</value></data>
   <data name="McpTaskMonitorTool" xml:space="preserve"><value>set_task_monitor: let Claude read and change the Task monitor settings (including turning it on or off)</value></data>
   <data name="McpToolsReconnectHint" xml:space="preserve"><value>MCP clients read the tool list when they connect: after changing these, reconnect the client (for example /mcp then reconnect, or restart Claude Code).</value></data>
 </root>

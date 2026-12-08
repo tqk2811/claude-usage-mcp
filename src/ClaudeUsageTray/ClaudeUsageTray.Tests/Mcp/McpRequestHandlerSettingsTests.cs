@@ -3,6 +3,7 @@ using ClaudeUsageTray.Config;
 using ClaudeUsageTray.Config.Enums;
 using ClaudeUsageTray.Config.Models;
 using ClaudeUsageTray.Mcp;
+using ClaudeUsageTray.Tasks;
 using ClaudeUsageTray.Usage;
 
 namespace ClaudeUsageTray.Tests.Mcp;
@@ -203,5 +204,59 @@ public sealed class McpRequestHandlerSettingsTests : IDisposable
         JsonObject equal = await CallAsync("set_tray_icons", new JsonObject { ["session"] = new JsonObject { ["low_threshold"] = 80 } });
         Assert.Null(equal["isError"]);
         Assert.Equal(80, _config.Current.Session.LowThreshold);
+    }
+
+    private static async Task<string[]> ToolNamesAsync(McpRequestHandler handler)
+    {
+        JsonObject? response = await handler.HandleAsync(new JsonObject { ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = "tools/list" });
+        return response!["result"]!["tools"]!.AsArray().Select(x => x!["name"]!.GetValue<string>()).ToArray();
+    }
+
+    private static async Task<JsonObject> SendCallAsync(McpRequestHandler handler, string name)
+        => (await handler.HandleAsync(new JsonObject
+        {
+            ["jsonrpc"] = "2.0",
+            ["id"] = 1,
+            ["method"] = "tools/call",
+            ["params"] = new JsonObject { ["name"] = name, ["arguments"] = new JsonObject() },
+        }))!;
+
+    [Fact]
+    public void TasksAndUsageSwitches_AreOnByDefault()
+    {
+        Assert.True(_config.Current.McpTasksToolEnabled);
+        Assert.True(_config.Current.UsageEnabled);
+    }
+
+    [Fact]
+    public async Task GetTasks_SwitchedOff_IsNotListed_AndIsUnknownTool()
+    {
+        McpRequestHandler handler = new(_usage, new TaskRegistry(TimeProvider.System), () => true, settings: new McpSettingsTools(_config, a => a()));
+        Assert.Contains("get_tasks", await ToolNamesAsync(handler));
+        Assert.Null((await SendCallAsync(handler, "get_tasks"))["error"]);
+
+        _config.Update(c => c with { McpTasksToolEnabled = false });
+        Assert.DoesNotContain("get_tasks", await ToolNamesAsync(handler));
+        JsonObject response = await SendCallAsync(handler, "get_tasks");
+        Assert.Equal(-32602, response["error"]!["code"]!.GetValue<int>());
+        Assert.Equal("Unknown tool: get_tasks", response["error"]!["message"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task UsageOff_HidesGetUsageAndSetTrayIcons_ButNotSetTaskMonitor()
+    {
+        EnableBoth();
+        _config.Update(c => c with { UsageEnabled = false });
+        Assert.Equal(["set_task_monitor"], await ToolNamesAsync());
+        foreach (string name in new[] { "get_usage", "set_tray_icons" })
+        {
+            JsonObject response = await SendCallAsync(name, null);
+            Assert.Equal(-32602, response["error"]!["code"]!.GetValue<int>());
+            Assert.Equal($"Unknown tool: {name}", response["error"]!["message"]!.GetValue<string>());
+        }
+        Assert.Equal(0, _uiCalls);
+
+        _config.Update(c => c with { UsageEnabled = true });
+        Assert.Equal(["get_usage", "set_tray_icons", "set_task_monitor"], await ToolNamesAsync());
     }
 }

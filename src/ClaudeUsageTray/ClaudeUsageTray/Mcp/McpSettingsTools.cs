@@ -47,7 +47,14 @@ public sealed class McpSettingsTools
         _runOnUi = runOnUi;
     }
 
-    public bool IsTrayIconsToolEnabled => _config.Current.McpTrayIconsToolEnabled;
+    /// <summary>Also needs <see cref="ConfigData.UsageEnabled"/>: the tray icons belong to the usage feature.</summary>
+    public bool IsTrayIconsToolEnabled => _config.Current.McpTrayIconsToolEnabled && _config.Current.UsageEnabled;
+
+    /// <summary>Master usage switch; <c>get_usage</c> is offered only while on.</summary>
+    public bool IsUsageEnabled => _config.Current.UsageEnabled;
+
+    /// <summary>Switch of <c>get_tasks</c>.</summary>
+    public bool IsTasksToolEnabled => _config.Current.McpTasksToolEnabled;
 
     public bool IsTaskMonitorToolEnabled => _config.Current.McpTaskMonitorToolEnabled;
 

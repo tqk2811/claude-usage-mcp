@@ -120,6 +120,8 @@ Dùng cài đặt mặc định.</value></data>
 {1}</value></data>
   <data name="McpToolsHeader" xml:space="preserve"><value>Công cụ MCP</value></data>
   <data name="McpTrayIconsTool" xml:space="preserve"><value>set_tray_icons: cho Claude đọc và đổi cài đặt biểu tượng khay</value></data>
+  <data name="McpTasksTool" xml:space="preserve"><value>get_tasks: cho Claude đọc danh sách tác vụ đang theo dõi</value></data>
+  <data name="UsageEnabledDescription" xml:space="preserve"><value>Định kỳ đọc mức dùng 5 giờ và hằng tuần, hiện lên biểu tượng khay. Tắt: không đọc gì cả, khay chỉ còn biểu tượng ứng dụng và MCP không cung cấp get_usage / set_tray_icons.</value></data>
   <data name="McpTaskMonitorTool" xml:space="preserve"><value>set_task_monitor: cho Claude đọc và đổi cài đặt Task monitor (kể cả bật/tắt)</value></data>
   <data name="McpToolsReconnectHint" xml:space="preserve"><value>MCP client đọc danh sách công cụ lúc kết nối: đổi các mục này xong thì kết nối lại client (vd /mcp rồi reconnect, hoặc khởi động lại Claude Code).</value></data>
 </root>

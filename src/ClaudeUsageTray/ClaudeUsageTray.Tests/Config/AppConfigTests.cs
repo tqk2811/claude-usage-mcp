@@ -191,6 +191,23 @@ public sealed class AppConfigTests : IDisposable
     }
 
     [Fact]
+    public void UsageAndTasksToolSwitches_MissingKeysAreTrue_AndOffSurvivesReload()
+    {
+        AppConfig config = NewConfig();
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(config.FilePath, "{\"McpPort\":52417}");
+        config.Load();
+        Assert.True(config.Current.UsageEnabled);
+        Assert.True(config.Current.McpTasksToolEnabled);
+
+        config.Update(c => c with { UsageEnabled = false, McpTasksToolEnabled = false });
+        AppConfig reloaded = new(config.FilePath);
+        reloaded.Load();
+        Assert.False(reloaded.Current.UsageEnabled);
+        Assert.False(reloaded.Current.McpTasksToolEnabled);
+    }
+
+    [Fact]
     public void OverlaySettings_SurviveReload_AndMissingKeysGetDefaults()
     {
         AppConfig config = NewConfig();

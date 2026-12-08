@@ -75,6 +75,15 @@ public sealed record ConfigData
     /// <summary>The MCP server offers <c>set_task_monitor</c> (read/change the task monitor settings); off by default.</summary>
     public bool McpTaskMonitorToolEnabled { get; set; }
 
+    /// <summary>The MCP server offers <c>get_tasks</c>; on by default (also for configs written before this switch existed).</summary>
+    public bool McpTasksToolEnabled { get; set; } = true;
+
+    /// <summary>
+    /// Master switch of the usage feature: polling, usage tray icons and the usage MCP tools (<c>get_usage</c>,
+    /// <c>set_tray_icons</c>). Off: no fetch at all and the tray shows only the app icon. On by default.
+    /// </summary>
+    public bool UsageEnabled { get; set; } = true;
+
     /// <summary>Task monitor window shown and Claude Code hooks installed in <c>~/.claude/settings.json</c>.</summary>
     public bool TaskMonitorEnabled { get; set; }
 

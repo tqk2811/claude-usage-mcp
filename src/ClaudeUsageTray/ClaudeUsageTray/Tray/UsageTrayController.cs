@@ -18,6 +18,8 @@ namespace ClaudeUsageTray.Tray;
 /// icons are re-rendered. Owns the icon handles it creates; does not own the config/provider/host/renderer.
 /// All members except <see cref="RefreshNow"/> must be called on the dispatcher thread.
 /// Timer ticks are skipped while a refresh is still running; a forced refresh may overlap (it queues on the provider).
+/// While <see cref="ConfigData.UsageEnabled"/> is off nothing is fetched (timer stopped, refresh is a no-op) and only the
+/// app icon is shown, so the tray menu stays reachable; turning it back on refreshes at once.
 /// </summary>
 public sealed class UsageTrayController : IDisposable
 {
@@ -34,6 +36,7 @@ public sealed class UsageTrayController : IDisposable
     private readonly Dictionary<uint, (IntPtr Icon, string Key)> _icons = [];
     private Timer? _timer;
     private int _periodSeconds;
+    private bool _usageEnabled;
     private int _inFlight;
     private bool _disposed;
 
@@ -65,11 +68,14 @@ public sealed class UsageTrayController : IDisposable
         LocalizationManager.Instance.CultureChanged += OnCultureChanged;
         _host.SystemMetricsChanged += OnSystemMetricsChanged;
         _periodSeconds = _config.Current.RefreshSeconds;
+        _usageEnabled = _config.Current.UsageEnabled;
         Apply();
-        _timer = new Timer(_ => Refresh(force: false), null, TimeSpan.Zero, TimeSpan.FromSeconds(_periodSeconds));
+        _timer = _usageEnabled
+            ? new Timer(_ => Refresh(force: false), null, TimeSpan.Zero, TimeSpan.FromSeconds(_periodSeconds))
+            : new Timer(_ => Refresh(force: false), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
     }
 
-    /// <summary>Fetches bypassing the cache. Any thread.</summary>
+    /// <summary>Fetches bypassing the cache; no-op while usage is switched off. Any thread.</summary>
     public void RefreshNow() => Refresh(force: true);
 
     public void Dispose()
@@ -91,6 +97,8 @@ public sealed class UsageTrayController : IDisposable
 
     private void Refresh(bool force)
     {
+        if (!_config.Current.UsageEnabled)
+            return;
         // Count first: a timer tick that finds another refresh running gives its slot back and skips.
         if (Interlocked.Increment(ref _inFlight) > 1 && !force)
         {
@@ -155,7 +163,18 @@ public sealed class UsageTrayController : IDisposable
     private void OnConfigChanged(object? sender, EventArgs e)
     {
         int period = _config.Current.RefreshSeconds;
-        if (period != _periodSeconds)
+        bool enabled = _config.Current.UsageEnabled;
+        if (enabled != _usageEnabled)
+        {
+            _usageEnabled = enabled;
+            _periodSeconds = period;
+            // On: fetch at once, then every period. Off: no tick at all.
+            if (enabled)
+                _timer?.Change(TimeSpan.Zero, TimeSpan.FromSeconds(period));
+            else
+                _timer?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        }
+        else if (enabled && period != _periodSeconds)
         {
             _periodSeconds = period;
             _timer?.Change(TimeSpan.FromSeconds(period), TimeSpan.FromSeconds(period));
@@ -168,6 +187,11 @@ public sealed class UsageTrayController : IDisposable
         if (_disposed)
             return;
         ConfigData config = _config.Current;
+        if (!config.UsageEnabled)
+        {
+            ApplyAppIconOnly();
+            return;
+        }
         List<UsageWindow> windows = Latest is null ? [] : UsageFormatter.Summarize(Latest.Data);
         int size = NumberIconRenderer.SystemIconSize;
         UsageIconKind[] visible = config.IconKindOrder
@@ -191,6 +215,22 @@ public sealed class UsageTrayController : IDisposable
         }
         foreach (uint slot in _icons.Keys.Where(slot => slot > visible.Length).ToList())
             RemoveSlot(slot);
+    }
+
+    /// <summary>Usage off: slot 1 holds the app icon (same menu/double-click as the usage icons), every other slot is removed.</summary>
+    private void ApplyAppIconOnly()
+    {
+        const uint slot = 1;
+        int size = NumberIconRenderer.SystemIconSize;
+        string key = "app|" + size;
+        foreach (uint other in _icons.Keys.Where(x => x != slot).ToList())
+            RemoveSlot(other);
+        if (_icons.TryGetValue(slot, out var current) && current.Key == key)
+            return;
+        IntPtr icon = NumberIconRenderer.LoadAppIcon(size);
+        _host.Show(slot, icon, App.DisplayName);
+        _icons[slot] = (icon, key);
+        NumberIconRenderer.DestroyIconHandle(current.Icon);
     }
 
     private void RemoveSlot(uint slot)

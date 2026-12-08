@@ -71,6 +71,7 @@ public partial class SettingsWindow : FluentWindow
         TaskMonitorToggle.IsChecked = config.Current.TaskMonitorEnabled;
         ShowOverlaySettings(config.Current);
         ShowMcpToolSwitches(config.Current);
+        ShowUsageEnabled(config.Current);
         _loading = false;
 
         _controller.Updated += OnUsageUpdated;
@@ -117,11 +118,24 @@ public partial class SettingsWindow : FluentWindow
         TaskMonitorToggle.IsChecked = _config.Current.TaskMonitorEnabled;
         ShowOverlaySettings(_config.Current);
         ShowMcpToolSwitches(_config.Current);
+        ShowUsageEnabled(_config.Current);
         ShowIconOrder();
     }
 
+    /// <summary>Master usage switch; the rest of the usage panel is disabled while it is off.</summary>
+    private void ShowUsageEnabled(Config.Models.ConfigData data)
+    {
+        UsageEnabledToggle.IsChecked = data.UsageEnabled;
+        UsageContent.IsEnabled = data.UsageEnabled;
+        UpdateBothHidden();
+    }
+
+    private void OnUsageEnabledClick(object sender, RoutedEventArgs e)
+        => TrySave(c => c with { UsageEnabled = UsageEnabledToggle.IsChecked == true });
+
     private void ShowMcpToolSwitches(Config.Models.ConfigData data)
     {
+        McpTasksToolBox.IsChecked = data.McpTasksToolEnabled;
         McpTrayIconsToolBox.IsChecked = data.McpTrayIconsToolEnabled;
         McpTaskMonitorToolBox.IsChecked = data.McpTaskMonitorToolEnabled;
     }
@@ -129,6 +143,7 @@ public partial class SettingsWindow : FluentWindow
     private void OnMcpToolSwitchClick(object sender, RoutedEventArgs e)
         => TrySave(c => c with
         {
+            McpTasksToolEnabled = McpTasksToolBox.IsChecked == true,
             McpTrayIconsToolEnabled = McpTrayIconsToolBox.IsChecked == true,
             McpTaskMonitorToolEnabled = McpTaskMonitorToolBox.IsChecked == true,
         });
@@ -214,7 +229,8 @@ public partial class SettingsWindow : FluentWindow
     }
 
     private void UpdateBothHidden()
-        => BothHiddenText.Visibility = !_config.Current.Session.Visible && !_config.Current.Weekly.Visible && !_config.Current.Fable.Visible
+        // Not while usage is off: the app icon is shown then.
+        => BothHiddenText.Visibility = _config.Current.UsageEnabled && !_config.Current.Session.Visible && !_config.Current.Weekly.Visible && !_config.Current.Fable.Visible
             ? Visibility.Visible
             : Visibility.Collapsed;
 
