@@ -80,7 +80,8 @@ public sealed class App : Application
             string exePath = Environment.ProcessPath!;
             _autoStart = new AutoStartManager(exePath);
             _registrar = new ClaudeCliRegistrar(_config);
-            _usage = new UsageProvider(new UsageApiClient(new CredentialReader()), new UsageHistoryLog(UsageHistoryLog.DefaultFilePath, _log));
+            UsageHistoryLog usageHistory = new(UsageHistoryLog.DefaultFilePath, _log);
+            _usage = new UsageProvider(new UsageApiClient(new CredentialReader()), usageHistory);
             // Same provider as the tray icons, so MCP calls share the 30s cache. A failed listen only logs.
             TaskRegistry registry = new(TimeProvider.System);
             _taskMonitor = new TaskMonitorController(_config, registry, new HookEventParser(_log),
@@ -89,7 +90,9 @@ public sealed class App : Application
                 new ClaudeHookInstaller(ClaudeHookInstaller.DefaultSettingsPath, _log), TimeProvider.System, Dispatcher, _log);
             TaskMonitorController taskMonitor = _taskMonitor;
             _mcpServer = new McpHttpServer(new McpRequestHandler(_usage, registry, () => taskMonitor.IsEnabled,
-                settings: new McpSettingsTools(_config, action => Dispatcher.Invoke(action))), taskMonitor.OnHookBody, _log);
+                settings: new McpSettingsTools(_config, action => Dispatcher.Invoke(action)),
+                costRatio: new CostRatioEstimator(usageHistory, new TranscriptCostScanner(SessionDiscoveryWatcher.DefaultProjectsDir, _log))),
+                taskMonitor.OnHookBody, _log);
             _mcpServer.Start(_config.Current.McpPort);
             _config.Changed += OnConfigChanged;
             _host = new TrayIconHost(ShowSettings, () => _controller?.RefreshNow(), taskMonitor.Toggle, () => taskMonitor.IsEnabled, ExitApp);

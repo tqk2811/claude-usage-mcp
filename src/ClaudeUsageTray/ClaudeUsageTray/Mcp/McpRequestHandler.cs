@@ -29,14 +29,17 @@ public sealed class McpRequestHandler
     private readonly Func<bool> _isTaskMonitorEnabled;
     private readonly TimeProvider _time;
     private readonly McpSettingsTools? _settings;
+    private readonly CostRatioEstimator? _costRatio;
 
     /// <param name="tasks">Source of <c>get_tasks</c>; <c>null</c> hides the tool.</param>
     /// <param name="isTaskMonitorEnabled">Whether the Task monitor is on; <c>get_tasks</c> returns an error while off. Default: always on.</param>
     /// <param name="settings">Settings tools (<c>set_tray_icons</c>, <c>set_task_monitor</c>), each offered only while its switch is on; <c>null</c> hides both.
     /// Also carries the switches of <c>get_tasks</c> and the usage master switch (<c>get_usage</c>); <c>null</c> = both always on.</param>
+    /// <param name="costRatio">Source of <c>get_cost_ratio</c> (gated by the usage master switch); <c>null</c> hides the tool.</param>
     public McpRequestHandler(UsageProvider usage, TaskRegistry? tasks = null, Func<bool>? isTaskMonitorEnabled = null, TimeProvider? time = null,
-        McpSettingsTools? settings = null)
+        McpSettingsTools? settings = null, CostRatioEstimator? costRatio = null)
     {
+        _costRatio = costRatio;
         _usage = usage;
         _tasks = tasks;
         _isTaskMonitorEnabled = isTaskMonitorEnabled ?? (() => true);
@@ -112,6 +115,8 @@ public sealed class McpRequestHandler
         // Switch read per call: a disabled settings tool is as unknown as a misspelled one.
         if (_settings?.TryCall(name, args) is JsonObject settingsResult)
             return settingsResult;
+        if (name == "get_cost_ratio" && IsCostRatioToolAvailable)
+            return await CallGetCostRatioAsync(args);
         if (name != "get_usage" || !IsUsageEnabled)
             throw new JsonRpcException(-32602, $"Unknown tool: {name ?? "undefined"}");
         try
@@ -145,6 +150,62 @@ public sealed class McpRequestHandler
     /// <summary>Master usage switch (Settings > Usage); without settings tools always on.</summary>
     private bool IsUsageEnabled => _settings?.IsUsageEnabled ?? true;
 
+    private bool IsCostRatioToolAvailable => _costRatio is not null && IsUsageEnabled;
+
+    private async Task<JsonNode> CallGetCostRatioAsync(JsonObject? args)
+    {
+        long days = args.GetInt64("days") ?? CostRatioEstimator.DefaultDays;
+        if (days is < 1 or > 3650)
+            return ErrorResult("Error: days must be between 1 and 3650.");
+        try
+        {
+            // Reads the history and transcripts from disk: keep it off the caller's thread.
+            CostRatioEstimate estimate = await Task.Run(() => _costRatio!.Estimate((int)days));
+            JsonObject payload = BuildCostRatioJson(estimate);
+            return new JsonObject
+            {
+                ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = payload.ToJsonString(CompactJson) }),
+                ["structuredContent"] = payload,
+            };
+        }
+        catch (Exception ex)
+        {
+            return ErrorResult($"Error: {ex.Message}");
+        }
+    }
+
+    private static JsonObject BuildCostRatioJson(CostRatioEstimate estimate)
+    {
+        static JsonNode? Round(double? v, int digits = 4) => v is double d ? Math.Round(d, digits) : null;
+        JsonObject windows = new();
+        foreach (WindowCostRatio w in estimate.Report.Windows)
+        {
+            windows[w.Key] = new JsonObject
+            {
+                ["usd_per_percent"] = Round(w.UsdPerPercent),
+                ["median_usd_per_percent"] = Round(w.MedianUsdPerPercent),
+                ["samples"] = w.Samples,
+                ["delta_percent"] = Round(w.DeltaPercent),
+                ["usd"] = Round(w.Usd),
+                ["from"] = w.From is { } f ? Iso(f) : null,
+                ["to"] = w.To is { } t ? Iso(t) : null,
+            };
+        }
+        return new JsonObject
+        {
+            ["days"] = estimate.Days,
+            ["history_samples"] = estimate.HistorySamples,
+            ["windows"] = windows,
+            ["five_hour_to_week"] = Round(estimate.Report.FiveHourToWeek),
+            ["week_usd_per_percent_via_five_hour"] = Round(estimate.Report.WeekUsdPerPercentViaFiveHour),
+            ["unpriced_models"] = new JsonArray(estimate.UnpricedModels.Select(m => (JsonNode?)m).ToArray()),
+            ["history_file"] = estimate.HistoryFile,
+            ["note"] = "Estimate at API list prices (USD) of Claude Code transcript messages between usage samples. "
+                + "History is recorded only while the tray fetches usage (it starts empty), so results improve as it accumulates. "
+                + "five_hour_to_week = observed % of seven_day per 1% of five_hour. Usage from other clients (claude.ai, other machines) inflates usage without cost.",
+        };
+    }
+
     private bool IsTasksToolAvailable => _tasks is not null && (_settings?.IsTasksToolEnabled ?? true);
 
     private JsonArray BuildToolList()
@@ -152,6 +213,8 @@ public sealed class McpRequestHandler
         JsonArray list = new();
         if (IsUsageEnabled)
             list.Add(BuildTool());
+        if (IsCostRatioToolAvailable)
+            list.Add(BuildCostRatioTool());
         // Listed even while the monitor is off: clients cache tools/list at connect time; the call reports the state.
         // Its own switch (Settings > MCP) removes it, like the settings tools.
         if (IsTasksToolAvailable)
@@ -161,6 +224,20 @@ public sealed class McpRequestHandler
             list.Add(tool);
         return list;
     }
+
+    private static JsonObject BuildCostRatioTool() => new()
+    {
+        ["name"] = "get_cost_ratio",
+        ["description"] = "Estimate how many USD at API prices 1% of each usage window (5-hour, weekly...) is worth, from the tray's usage history and Claude Code transcripts.",
+        ["inputSchema"] = new JsonObject
+        {
+            ["type"] = "object",
+            ["properties"] = new JsonObject
+            {
+                ["days"] = new JsonObject { ["type"] = "integer", ["description"] = "Lookback in days (default 30)." },
+            },
+        },
+    };
 
     private static JsonObject BuildTasksTool() => new()
     {
