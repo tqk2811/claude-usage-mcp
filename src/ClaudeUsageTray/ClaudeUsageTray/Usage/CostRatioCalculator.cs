@@ -98,8 +98,14 @@ public static class CostRatioCalculator
         {
             if (!cur.Windows.TryGetValue(key, out UsageHistoryWindow? w))
                 continue;
-            if (prev is not null && TryDelta(prev.Windows[key], w, out double d) && d > Epsilon)
-                yield return (prev, cur, d);
+            if (prev is not null && TryDelta(prev.Windows[key], w, out double d))
+            {
+                if (d > Epsilon)
+                    yield return (prev, cur, d);
+                else if (Math.Abs(d) <= Epsilon)
+                    // No growth yet: keep the earlier sample so the cost spent here counts toward the next increase.
+                    continue;
+            }
             prev = cur;
         }
     }

@@ -21,14 +21,14 @@ public class CostRatioCalculatorTests
     private static WindowCostRatio Window(CostRatioReport r, string key) => r.Windows.Single(w => w.Key == key);
 
     [Fact]
-    public void Calculate_AggregatesPairs_SkipsResetAndZeroDelta()
+    public void Calculate_AggregatesPairs_SkipsReset_CarriesZeroDeltaCost()
     {
         List<UsageHistorySample> history =
         [
             S(0, ("five_hour", W(10, ResetA))),
             S(10, ("five_hour", W(12, ResetA))),   // +2, cost 4 (minutes 1..10)
-            S(20, ("five_hour", W(12, ResetA))),   // +0: skipped
-            S(30, ("five_hour", W(13, ResetA))),   // +1, cost 1 (minutes 21..30)
+            S(20, ("five_hour", W(12, ResetA))),   // +0: merged into the next pair
+            S(30, ("five_hour", W(13, ResetA))),   // +1, cost 51 (minutes 11..30)
             S(40, ("five_hour", W(1, ResetB))),    // reset: skipped
             S(50, ("five_hour", W(4, ResetB))),    // +3, cost 3
         ];
@@ -40,8 +40,8 @@ public class CostRatioCalculatorTests
         WindowCostRatio w = Window(CostRatioCalculator.Calculate(history, messages), "five_hour");
         Assert.Equal(3, w.Samples);
         Assert.Equal(6, w.DeltaPercent, 9);
-        Assert.Equal(8, w.Usd, 9);
-        Assert.Equal(8.0 / 6, w.UsdPerPercent!.Value, 9);
+        Assert.Equal(58, w.Usd, 9);
+        Assert.Equal(58.0 / 6, w.UsdPerPercent!.Value, 9);
         // Pairs with delta >= 2: ratios 2 and 1.
         Assert.Equal(1.5, w.MedianUsdPerPercent!.Value, 9);
         Assert.Equal(T0, w.From);
