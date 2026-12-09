@@ -80,7 +80,7 @@ public sealed class App : Application
             string exePath = Environment.ProcessPath!;
             _autoStart = new AutoStartManager(exePath);
             _registrar = new ClaudeCliRegistrar(_config);
-            _usage = new UsageProvider(new UsageApiClient(new CredentialReader()));
+            _usage = new UsageProvider(new UsageApiClient(new CredentialReader()), new UsageHistoryLog(UsageHistoryLog.DefaultFilePath, _log));
             // Same provider as the tray icons, so MCP calls share the 30s cache. A failed listen only logs.
             TaskRegistry registry = new(TimeProvider.System);
             _taskMonitor = new TaskMonitorController(_config, registry, new HookEventParser(_log),

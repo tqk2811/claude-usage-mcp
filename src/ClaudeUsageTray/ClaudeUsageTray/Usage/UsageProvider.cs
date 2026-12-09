@@ -8,21 +8,24 @@ namespace ClaudeUsageTray.Usage;
 /// Per-process usage cache: last response + time, 30s TTL, one request in flight at a time (callers queue on a
 /// semaphore and then reuse what the previous holder fetched). <c>force</c> only accepts a value fetched after the call
 /// started. When a refresh fails and an older value exists, that value is returned marked stale.
-/// Owns the <see cref="UsageApiClient"/> passed in.
+/// Owns the <see cref="UsageApiClient"/> passed in. Every fresh fetch (tray or MCP) is appended to the optional
+/// <see cref="UsageHistoryLog"/> (not owned).
 /// </summary>
 public sealed class UsageProvider : IDisposable
 {
     private static readonly TimeSpan CacheTtl = TimeSpan.FromSeconds(30);
 
     private readonly UsageApiClient _api;
+    private readonly UsageHistoryLog? _history;
     private readonly SemaphoreSlim _gate = new(1, 1);
     // Kept as text: every caller gets its own parsed tree (JsonNode is not safe to share across threads).
     private string? _lastText;
     private DateTimeOffset _lastAt;
 
-    public UsageProvider(UsageApiClient api)
+    public UsageProvider(UsageApiClient api, UsageHistoryLog? history = null)
     {
         _api = api;
+        _history = history;
     }
 
     public async Task<UsageResult> GetAsync(bool force, CancellationToken cancellationToken = default)
@@ -48,7 +51,10 @@ public sealed class UsageProvider : IDisposable
 
             _lastText = text;
             _lastAt = DateTimeOffset.UtcNow;
-            return Fresh(text, _lastAt);
+            UsageResult result = Fresh(text, _lastAt);
+            // Never throws; runs under the gate so lines stay in fetch order.
+            _history?.Append((JsonObject)result.Data.DeepClone(), _lastAt);
+            return result;
         }
         finally
         {
