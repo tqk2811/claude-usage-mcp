@@ -34,6 +34,7 @@ public partial class TaskMonitorWindow : Window
     private const int WsExTransparent = 0x20;
     private const int WsExToolWindow = 0x80;
     private const int WsExLayered = 0x80000;
+    private const int WsExAppWindow = 0x40000;
 
     private readonly TaskMonitorViewModel _viewModel;
     private readonly DispatcherTimer _ticker;
@@ -280,6 +281,8 @@ public partial class TaskMonitorWindow : Window
             return;
         int current = GetWindowLong(handle, GwlExStyle);
         int style = _clickThrough ? current | WsExTransparent : current & ~WsExTransparent;
+        // Tool window, never app window: keeps the overlay out of Alt+Tab (ShowInTaskbar=False alone does not).
+        style = (style | WsExToolWindow) & ~WsExAppWindow;
         if (style != current)
             SetWindowLong(handle, GwlExStyle, style);
     }
