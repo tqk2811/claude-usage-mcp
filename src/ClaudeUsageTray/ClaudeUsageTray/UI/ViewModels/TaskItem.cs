@@ -30,6 +30,17 @@ public sealed class TaskItem : ObservableObject
 
     public string Description { get; }
 
+    /// <summary>First line of <see cref="Description"/> (a Shell command can span many lines); ends with <c>…</c> when lines were cut.</summary>
+    public string DescriptionLine
+    {
+        get
+        {
+            string text = Description.Trim();
+            int newline = text.IndexOfAny(['\r', '\n']);
+            return newline < 0 ? text : text[..newline].TrimEnd() + " …";
+        }
+    }
+
     public string? Model { get; }
 
     public bool HasModel => !string.IsNullOrEmpty(Model);

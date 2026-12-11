@@ -205,7 +205,7 @@
                                                     <RowDefinition Height="Auto" />
                                                 </Grid.RowDefinitions>
                                                 <TextBlock Text="{Binding KindText}" Foreground="{DynamicResource TmSecondary}" />
-                                                <TextBlock Grid.Column="1" Text="{Binding Description}" ToolTip="{Binding Description}"
+                                                <TextBlock Grid.Column="1" Text="{Binding DescriptionLine}" ToolTip="{Binding Description}"
                                                            Foreground="{DynamicResource TmForeground}" TextTrimming="CharacterEllipsis" />
                                                 <TextBlock Grid.Column="2" Text="{Binding Elapsed}" Margin="8,0,0,0"
                                                            Foreground="{DynamicResource TmSecondary}" FontFamily="Consolas" />
