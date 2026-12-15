@@ -190,6 +190,40 @@ public sealed class SessionDiscoveryWatcherTests : IDisposable
     }
 
     [Fact]
+    public void OnFileWritten_FinishedAgentResumedBySendMessage_IsListedAgain()
+    {
+        string path = WriteAgent("a1", BackgroundMeta);
+        string meta = Path.ChangeExtension(path, ".meta.json");
+        Assert.True(_watcher.OnFileWritten(path));
+        _registry.CompleteTask(Id, "a1"); // <task-notification> completed
+        File.WriteAllText(meta, """{"description":"Do it","requestShape":"background","model":"opus","finished":true}""");
+        Assert.True(_watcher.OnFileWritten(meta));
+        Assert.False(_watcher.OnFileWritten(path)); // its last writes
+        Assert.Empty(_registry.GetSnapshot().Single().Tasks);
+
+        _time.Advance(TimeSpan.FromSeconds(90)); // SendMessage resumes it: same id, meta without "finished"
+        File.WriteAllText(meta, BackgroundMeta);
+        Assert.True(_watcher.OnFileWritten(meta));
+        Assert.False(_watcher.OnFileWritten(path)); // listed again: a transcript write does nothing more
+        RunningTask task = Assert.Single(_registry.GetSnapshot().Single().Tasks);
+        Assert.Equal(("a1", "Do it", "opus"), (task.Id, task.Description, task.Model));
+
+        _registry.CompleteTask(Id, "a1"); // the resumed run ends: a second notification
+        Assert.Empty(_registry.GetSnapshot().Single().Tasks);
+    }
+
+    [Fact]
+    public void OnFileWritten_EndedAgentWritesWithinGrace_IsNotRevived()
+    {
+        string path = WriteAgent("a1", BackgroundMeta);
+        Assert.True(_watcher.OnFileWritten(path));
+        _registry.CompleteTask(Id, "a1"); // meta not marked finished yet
+        _time.Advance(TaskRegistry.ReviveGrace - TimeSpan.FromSeconds(1));
+        Assert.False(_watcher.OnFileWritten(path));
+        Assert.Empty(_registry.GetSnapshot().Single().Tasks);
+    }
+
+    [Fact]
     public void OnFileWritten_MetaOfNewBackgroundAgent_AddsIt()
     {
         string path = WriteAgent("a1", BackgroundMeta);

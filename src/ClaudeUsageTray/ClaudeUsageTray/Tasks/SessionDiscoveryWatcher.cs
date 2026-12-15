@@ -182,7 +182,12 @@ public sealed class SessionDiscoveryWatcher : IDisposable
     private bool OnAgentMetaWritten(string agentTranscript, string sessionId, string agentId)
     {
         if (ReadAgentMeta(agentTranscript) is not { IsFinished: true })
+        {
+            // A finished agent resumed by SendMessage rewrites its meta without "finished": read it again on its writes.
+            lock (_ignoredAgents)
+                _ignoredAgents.Remove(sessionId + "/" + agentId);
             return false;
+        }
         IgnoreAgent(sessionId + "/" + agentId);
         if (!_registry.HasTask(sessionId, agentId))
             return true;
@@ -215,7 +220,8 @@ public sealed class SessionDiscoveryWatcher : IDisposable
             if (_ignoredAgents.Contains(key))
                 return false; // a foreground or finished agent writes many times; read its meta once
         }
-        if (_registry.IsAgentKnown(sessionId, agentId))
+        bool stopped = _registry.IsAgentStopped(sessionId, agentId);
+        if (!stopped && _registry.IsAgentKnown(sessionId, agentId))
             return false;
         if (ReadAgentMeta(path) is not { } meta)
             return false; // not written yet (or an old Claude Code): background or not is unknown, try on the next write
@@ -223,6 +229,15 @@ public sealed class SessionDiscoveryWatcher : IDisposable
         {
             IgnoreAgent(key);
             return false;
+        }
+        if (stopped)
+        {
+            // Ended, yet its meta says running again: resumed by SendMessage (same id), unless these are the last writes.
+            if (!_registry.ReviveSubagent(sessionId, agentId, meta.Description ?? agentId, meta.Model))
+                return false;
+            _log?.Info($"Resumed background agent {agentId} of session {sessionId} found from its transcript");
+            SessionDiscovered?.Invoke(this, EventArgs.Empty);
+            return true;
         }
         bool sessionAdded = !_registry.Contains(sessionId) && _registry.DiscoverSession(sessionId, sessionTranscript, _time.GetUtcNow());
         DateTimeOffset startedAt = _time.GetUtcNow();

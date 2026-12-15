@@ -351,6 +351,46 @@ public sealed class TaskRegistry
         return true;
     }
 
+    /// <summary>Whether the agent is remembered as ended or stopped (<see cref="CompleteTask"/>, <c>SubagentStop</c>, <c>TaskStop</c>).</summary>
+    public bool IsAgentStopped(string sessionId, string agentId)
+    {
+        lock (_lock)
+            return _sessions.TryGetValue(sessionId, out SessionState? session) && session.StoppedAgents.ContainsKey(agentId);
+    }
+
+    /// <summary>
+    /// Lists again an ended background subagent that was resumed (<c>SendMessage</c> to a finished agent keeps its id),
+    /// found by its transcript being written again while its meta file no longer says <c>finished</c>. Writes within
+    /// <see cref="ReviveGrace"/> of the end are the ended run's last lines, not a resume. The next end signal of the
+    /// same id removes it again. Returns whether it was added.
+    /// </summary>
+    public bool ReviveSubagent(string sessionId, string agentId, string description, string? model)
+    {
+        DateTimeOffset now = _time.GetUtcNow();
+        lock (_lock)
+        {
+            if (!_sessions.TryGetValue(sessionId, out SessionState? session)
+                || !session.StoppedAgents.TryGetValue(agentId, out DateTimeOffset stoppedAt)
+                || now - stoppedAt < ReviveGrace
+                || session.Tasks.Any(x => x.Id == agentId))
+                return false;
+            session.StoppedAgents.Remove(agentId);
+            session.Tasks.Add(new RunningTask
+            {
+                Id = agentId,
+                Kind = TaskKind.Subagent,
+                Description = description,
+                Model = model,
+                StartedAt = now,
+            });
+        }
+        Changed?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    /// <summary>How long after an agent ended its transcript writes are still taken as that run's last lines.</summary>
+    public static readonly TimeSpan ReviveGrace = TimeSpan.FromSeconds(15);
+
     private static bool IsAgentKnownLocked(SessionState session, string agentId)
         => session.StoppedAgents.ContainsKey(agentId) || session.PendingAgents.ContainsKey(agentId)
            || session.Tasks.Any(x => x.Id == agentId);
