@@ -45,6 +45,9 @@ public sealed class TaskItem : ObservableObject
 
     public bool HasModel => !string.IsNullOrEmpty(Model);
 
+    /// <summary>Last branch of the session tree: its guide line stops at the row instead of running on down.</summary>
+    public bool IsLast { get; set; }
+
     /// <summary>Model without the <c>claude-</c> prefix, shown under the kind label.</summary>
     public string ShortModel { get; }
 

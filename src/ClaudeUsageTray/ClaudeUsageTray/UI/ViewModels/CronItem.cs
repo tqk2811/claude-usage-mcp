@@ -21,6 +21,9 @@ public sealed class CronItem : ObservableObject
 
     public string Schedule { get; }
 
+    /// <summary>Last cron under the cron branch: its guide line stops at the row instead of running on down.</summary>
+    public bool IsLast { get; set; }
+
     public string Prompt { get; }
 
     /// <summary>Local time of the next run; empty once it has passed.</summary>

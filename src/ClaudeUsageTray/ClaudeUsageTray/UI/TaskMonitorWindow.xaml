@@ -15,6 +15,8 @@
         <!-- Set by ApplyFontSize from the base font size; these defaults match the default 12. -->
         <sys:Double x:Key="TmSmallFontSize">11</sys:Double>
         <GridLength x:Key="TmKindColumnWidth">72</GridLength>
+        <sys:Double x:Key="TmBranchMid">10</sys:Double>
+        <Thickness x:Key="TmBranchOffset">0,10,0,0</Thickness>
         <SolidColorBrush x:Key="TmBackground" Color="#F3F3F3" />
         <SolidColorBrush x:Key="TmBorder" Color="#D0D0D0" />
         <SolidColorBrush x:Key="TmForeground" Color="#1B1B1B" />
@@ -22,6 +24,31 @@
         <SolidColorBrush x:Key="TmAccent" Color="#0067C0" />
         <!-- Main turn blocked on the user's answer (question or permission prompt): needs attention. -->
         <SolidColorBrush x:Key="TmAttention" Color="#9D5D00" />
+
+        <!-- Tree guides (like a console tree): a vertical line runs down the branch column, stopping at the row of the
+             last child (IsLast), and a short tick joins each row to it. Placed in column 0 of a row whose content sits in column 1. -->
+        <Style x:Key="TmTreeTrunk" TargetType="Rectangle">
+            <Setter Property="Width" Value="1" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="Fill" Value="{DynamicResource TmSecondary}" />
+            <Setter Property="Opacity" Value="0.5" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsLast}" Value="True">
+                    <Setter Property="VerticalAlignment" Value="Top" />
+                    <Setter Property="Height" Value="{DynamicResource TmBranchMid}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="TmTreeTick" TargetType="Rectangle">
+            <Setter Property="Width" Value="9" />
+            <Setter Property="Height" Value="1" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="Margin" Value="{DynamicResource TmBranchOffset}" />
+            <Setter Property="Fill" Value="{DynamicResource TmSecondary}" />
+            <Setter Property="Opacity" Value="0.5" />
+        </Style>
 
         <!-- Slim overlay scrollbar: no arrows, transparent track, rounded 4px thumb that darkens on hover/drag. -->
         <Style x:Key="TmScrollPageButton" TargetType="RepeatButton">
@@ -191,10 +218,19 @@
                                         </TextBlock.Style>
                                     </TextBlock>
                                 </Grid>
-                                <ItemsControl ItemsSource="{Binding Tasks}" Margin="8,2,0,0">
+                                <!-- Children of the session as a tree: the trunk starts under the main dot (x = 8 + 3.5). -->
+                                <StackPanel Margin="11,0,0,0">
+                                <ItemsControl ItemsSource="{Binding Tasks}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Grid Margin="0,2,0,2">
+                                            <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="14" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Rectangle Style="{StaticResource TmTreeTrunk}" />
+                                            <Rectangle Style="{StaticResource TmTreeTick}" />
+                                            <Grid Grid.Column="1" Margin="0,2,0,2">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="{DynamicResource TmKindColumnWidth}" />
                                                     <ColumnDefinition Width="*" />
@@ -251,13 +287,19 @@
                                                     </TextBlock.Style>
                                                 </TextBlock>
                                             </Grid>
+                                            </Grid>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                                <!-- Cron jobs: listed apart from the tasks, never counted as running work. -->
-                                <StackPanel Margin="8,2,0,0">
-                                    <StackPanel.Style>
-                                        <Style TargetType="StackPanel">
+                                <!-- Cron jobs: listed apart from the tasks, never counted as running work. Always the last branch,
+                                     so its trunk stops at the label; the crons hang under the label as their own sub-tree. -->
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="14" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.Style>
+                                        <Style TargetType="Grid">
                                             <Setter Property="Visibility" Value="Collapsed" />
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding HasCrons}" Value="True">
@@ -265,13 +307,24 @@
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
-                                    </StackPanel.Style>
+                                    </Grid.Style>
+                                    <Rectangle Width="1" HorizontalAlignment="Left" VerticalAlignment="Top" Height="{DynamicResource TmBranchMid}"
+                                               Fill="{DynamicResource TmSecondary}" Opacity="0.5" />
+                                    <Rectangle Style="{StaticResource TmTreeTick}" />
+                                    <StackPanel Grid.Column="1">
                                     <TextBlock Text="{loc:Tr TaskMonitorCrons}" ToolTip="{loc:Tr TaskMonitorCronsTip}" FontSize="{DynamicResource TmSmallFontSize}"
-                                               Foreground="{DynamicResource TmSecondary}" />
-                                    <ItemsControl ItemsSource="{Binding Crons}">
+                                               Margin="0,2,0,0" Foreground="{DynamicResource TmSecondary}" />
+                                    <ItemsControl ItemsSource="{Binding Crons}" Margin="3,0,0,0">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <Grid Margin="0,2,0,2">
+                                                <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="14" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <Rectangle Style="{StaticResource TmTreeTrunk}" />
+                                                <Rectangle Style="{StaticResource TmTreeTick}" />
+                                                <Grid Grid.Column="1" Margin="0,2,0,2">
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="Auto" />
                                                         <ColumnDefinition Width="*" />
@@ -284,9 +337,12 @@
                                                     <TextBlock Grid.Column="2" Text="{Binding NextRun}" Margin="8,0,0,0"
                                                                Foreground="{DynamicResource TmSecondary}" FontFamily="Consolas" />
                                                 </Grid>
+                                                </Grid>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
+                                    </StackPanel>
+                                </Grid>
                                 </StackPanel>
                             </StackPanel>
                         </DataTemplate>

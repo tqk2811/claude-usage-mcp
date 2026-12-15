@@ -136,6 +136,10 @@ public partial class TaskMonitorWindow : Window
         FontSize = size;
         Resources["TmSmallFontSize"] = TaskMonitorFontSizes.Small(size);
         Resources["TmKindColumnWidth"] = new GridLength(TaskMonitorFontSizes.KindColumnWidth(size));
+        // Tree guides: the branch tick sits at the middle of a row's first line (2px row margin + half a Segoe UI line).
+        double branchMid = Math.Round(2 + size * 1.33 / 2);
+        Resources["TmBranchMid"] = branchMid;
+        Resources["TmBranchOffset"] = new Thickness(0, branchMid, 0, 0);
         ScheduleFitHeight();
     }
 

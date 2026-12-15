@@ -36,6 +36,11 @@ public sealed class SessionItem : ObservableObject
         Tasks = session.Tasks.Select(x => new TaskItem(x, now, activitySource)).ToList();
         // Cron jobs are listed apart and never count as running work (no effect on MainText or colors).
         Crons = session.Crons.Select(x => new CronItem(x, now, zone)).ToList();
+        // Tree guides: the cron branch, when present, is always the last child of the session.
+        if (Crons.Count > 0)
+            Crons[^1].IsLast = true;
+        else if (Tasks.Count > 0)
+            Tasks[^1].IsLast = true;
         Tick(now);
     }
 
