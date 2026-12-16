@@ -54,6 +54,16 @@ public class TaskRegistryTests
         Assert.Empty(Tasks("s"));
     }
 
+    [Fact]
+    public void DiscoverSubagent_PendingWithoutPostToolUse_ListedAfterGrace()
+    {
+        // SendMessage resume of an agent the registry forgot (tray restarted): SubagentStart, never PostToolUse of Agent.
+        _registry.Apply(new HookEvent { Kind = HookEventKind.SubagentStarted, SessionId = "s", TaskId = "a1" });
+        _time.Advance(TaskRegistry.PendingGrace);
+        Assert.True(_registry.DiscoverSubagent("s", "a1", "Meta", null, _time.GetUtcNow()));
+        Assert.Equal("a1", Assert.Single(Tasks("s")).Id);
+    }
+
     [Theory]
     [InlineData("notification")]
     [InlineData("SubagentStop")]

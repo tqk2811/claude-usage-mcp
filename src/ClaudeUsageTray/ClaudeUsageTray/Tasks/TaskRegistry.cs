@@ -338,6 +338,7 @@ public sealed class TaskRegistry
         {
             if (!_sessions.TryGetValue(sessionId, out SessionState? session) || IsAgentKnownLocked(session, agentId))
                 return false;
+            session.PendingAgents.Remove(agentId);
             session.Tasks.Add(new RunningTask
             {
                 Id = agentId,
@@ -391,8 +392,16 @@ public sealed class TaskRegistry
     /// <summary>How long after an agent ended its transcript writes are still taken as that run's last lines.</summary>
     public static readonly TimeSpan ReviveGrace = TimeSpan.FromSeconds(15);
 
-    private static bool IsAgentKnownLocked(SessionState session, string agentId)
-        => session.StoppedAgents.ContainsKey(agentId) || session.PendingAgents.ContainsKey(agentId)
+    /// <summary>
+    /// How long a <c>SubagentStart</c> waits for its <c>PostToolUse</c> before transcript discovery may list the agent.
+    /// A <c>SendMessage</c> resume of an agent the registry no longer remembers (e.g. tray restarted) fires
+    /// <c>SubagentStart</c> but never the <c>Agent</c> <c>PostToolUse</c>: without this the pending entry hid it for good.
+    /// </summary>
+    public static readonly TimeSpan PendingGrace = TimeSpan.FromSeconds(15);
+
+    private bool IsAgentKnownLocked(SessionState session, string agentId)
+        => session.StoppedAgents.ContainsKey(agentId)
+           || (session.PendingAgents.TryGetValue(agentId, out DateTimeOffset pendingAt) && _time.GetUtcNow() - pendingAt < PendingGrace)
            || session.Tasks.Any(x => x.Id == agentId);
 
     /// <summary>
